@@ -1,0 +1,7 @@
+# Only the files listed here can be added: no conversations, logs or data.
+*
+!.gitignore
+!README.md
+!argus_jinst.tex
+!argus_jinst.pdf
+!jinstpub.sty
