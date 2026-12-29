@@ -2,7 +2,7 @@
 
 **ARGUS: an open-source knowledge hub and AI assistant for accelerator facilities, and first operational experience**
 
-Draft for the co-authors, not yet submitted. Please do not share it outside the author list.
+Draft, not yet submitted and not yet approved by all authors.
 
 | File | Content |
 |---|---|
