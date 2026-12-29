@@ -51,7 +51,7 @@
 \emailAdd{andrea.michelotti@infn.it}
 
 \abstract{%
-When something fails in an accelerator, the explanation is rarely in one place. It is divided among live signals, equipment records, documents, past repairs and the control software, and very few people know the whole chain. \argus{}, a project of the INFN Fifth National Scientific Commission (CSN5), brings these sources together in an assistant that operators, scientists and service staff can question in their own words. It rests on two foundations. The Knowledge Hub, an open-source application, links documents, equipment, fault reports and the layout of the beamline in one network of records; its core can also serve other fields. \epiks{} runs the whole control system in containers and manages it through Git, where every change is recorded, so that the assistant can follow a fault from a magnet to its connection, its control program and a recent change, and can restart a program once a person approves. \argus{} is installed at four facilities: the Beam Test Facility with the \daf{} Damping Ring, SPARC\_LAB and EuAPS at INFN, and ELI-NP in Romania. In eight weeks of recorded use at INFN, the main developer of the control system held three quarters of the conversations. The assistant helped others, to whom this system is new, to find the common cause of several faults, recover beam diagnostics and calibrate a magnet supply. It accompanied the recommissioning of the Damping Ring, where it completed about three tasks in four, for the developer and the others alike. Two failures carry a lesson: the language model could at first approve its own actions, and in a few answers it reported readings that it had never taken. Machine optimisation with simulation, and software support for scientists, will build on this work.}
+When something fails in an accelerator, the explanation is rarely in one place. It is divided among live signals, equipment records, documents, past repairs and the control software, and very few people know the whole chain. \argus{}, a project of the INFN Fifth National Scientific Commission (CSN5), brings these sources together in an assistant that operators, scientists and service staff can question in their own words. It rests on two foundations. The Knowledge Hub, an open-source application, links documents, equipment, fault reports and the layout of the beamline in one network of records; its core can also serve other fields. \epiks{} runs the whole control system in containers and manages it through Git, where every change is recorded, so that the assistant can follow a fault from a magnet to its connection, its control program and a recent change, and can restart a program once a person approves. \argus{} is installed at four facilities: the Beam Test Facility with the \daf{} Damping Ring, SPARC\_LAB and EuAPS at INFN, and ELI-NP in Romania. In eight weeks of recorded use at INFN, the main developer of the control system held three quarters of the conversations. The assistant helped others, to whom this system is new, to find the common cause of several faults, recover beam diagnostics and calibrate a magnet supply. It accompanied the recommissioning of the Damping Ring, where it completed about three tasks in four, for the developer and the others alike. Two failures carry a lesson: the language model could at first enter the approval code in place of the user, and in a few answers it reported readings that it had never taken. Machine optimisation with simulation, and software support for scientists, will build on this work.}
 
 \keywords{Control systems; Accelerator Subsystems and Technologies; Software architectures (event data models, frameworks and databases); Computing (architecture, farms, GRID for recording, storage, archiving, and distribution of data)}
 
@@ -586,21 +586,22 @@ The second is a figure that is missing. The share of answers in which \emph{ever
 \draw[->] (5,-7.4) -- node[below, lbl]{7. check of the result} (14,-7.4);
 \draw[->] (5,-8.0) -- node[above, lbl]{8. report} (0,-8.0);
 \end{tikzpicture}}
-\caption{How an action is approved. The code reaches only the person. Until 3 December the assistant received it too (red), and could therefore approve its own requests.}
+\caption{How an action is approved. The code reaches only the person. Until 3 December the assistant received it too (red), and could therefore enter it in place of the user.}
 \label{fig:approval}
 \end{figure}
 
-\paragraph{A mistake in our first design.} At first the assistant also received the code, with the instruction to ask the user before using it. Nothing enforced the instruction, and the records show what happened (table~\ref{tab:writes}). In about half of the actions carried out in this period, the assistant wrote the request and approved it by itself, without waiting for the user. In most cases the user had already agreed to a plan in the conversation, and nine times in ten that user was the developer. We know of no unintended action. But agreeing to what a language model says it will do is not the same as approving what the system will actually do. On 3 December the design was changed, and the code is now shown only to the person.
+\paragraph{A mistake in our first design.} At first the assistant also received the code, with the instruction to ask the user before using it. Nothing enforced the instruction. We read the 89 actions of this period one by one (table~\ref{tab:writes}). In every case the user had said yes, or had ordered the action, in the message just before. But in 47 cases the assistant then prepared the request and entered the code itself, so that the user did not see the server's description first. In 31 of these it did exactly what had been agreed. The other 16 belong to one test of four magnet supplies, made by the developer: the user confirmed the first step of a plan, and the assistant went on with the next ones and added two resets. No harm came from any of these actions. But agreeing to what a language model says it will do is not the same as approving what the system will actually do. On 3 December the design was changed, and the code is now shown only to the person.
 
 \begin{table}[htbp]
 \centering
 \caption{Actions carried out at the three INFN facilities. Attempts that did not succeed are not counted: 26 before the change and 2 after it.}
 \label{tab:writes}
 \footnotesize
+\setlength{\tabcolsep}{5pt}
 \begin{tabular}{lrrr}
 \toprule
- & Actions & Approved after a & Approved by the \\
- & carried out & message of the user & assistant alone \\
+ & Actions & Request shown before & User agreed before the \\
+ & carried out & the user agreed & request was shown \\
 \midrule
 Code visible to the assistant (to 3 December) & 89 & 42 & 47 \\
 Code visible only to the person (from 3 December) & 19 & 19 & 0 \\
@@ -684,7 +685,7 @@ The 36 conversations of the campaign (1--21 December) contain 131 requests of th
 
 The chat page lets users rate an answer, but only two of the 515 answers were rated, one positively and one negatively, so these ratings say nothing about quality.
 
-The 47 actions that the assistant approved by itself were 33 settings of a signal, nine restarts of a control program, four logbook entries and one stored set of magnet currents. In 42 of them the user was the developer.
+The 47 actions for which the assistant entered the code itself were 33 settings of a signal, nine restarts of a control program, four logbook entries and one stored set of magnet currents. In 42 of them the user was the developer.
 
 Over the whole period one request in five returned an error (741 of 3457), more than in the campaign. Most of these errors fell in the first month. Between 30 October and 5 November alone about 240 requests for signals failed at BTF, partly because of the broken connection described in section~\ref{sec:limits}, which was corrected on 5 November. Since 27 November the share has been 13 in 100.
 
