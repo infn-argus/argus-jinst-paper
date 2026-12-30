@@ -40,7 +40,7 @@
 \author[a]{B.~Serenellini}
 \author[a]{F.~Villa}
 \author[b]{M.~Montis}
-\author[c]{L.~Foggetta}
+\author[c]{L.G.~Foggetta}
 \author[d]{M.~Gattari}
 \author[e]{F.~Negoiță}
 \affiliation[a]{INFN -- Laboratori Nazionali di Frascati,\\Via Enrico Fermi 54, 00044 Frascati (RM), Italy}
@@ -51,7 +51,7 @@
 \emailAdd{andrea.michelotti@infn.it}
 
 \abstract{%
-When something fails in an accelerator, the explanation is rarely in one place. It is divided among live signals, equipment records, documents, past repairs and the control software, and very few people know the whole chain. \argus{}, a project of the INFN Fifth National Scientific Commission (CSN5), brings these sources together in an assistant that operators, scientists and service staff can question in their own words. It rests on two foundations. The Knowledge Hub, an open-source application, links documents, equipment, fault reports and the layout of the beamline in one network of records; its core can also serve other fields. \epiks{} runs the whole control system in containers and manages it through Git, where every change is recorded, so that the assistant can follow a fault from a magnet to its connection, its control program and a recent change, and can restart a program once a person approves. \argus{} is installed at four facilities: the Beam Test Facility with the \daf{} Damping Ring, SPARC\_LAB and EuAPS at INFN, and ELI-NP in Romania. In eight weeks of recorded use at INFN, the main developer of the control system held three quarters of the conversations. The assistant helped others, to whom this system is new, to find the common cause of several faults, recover beam diagnostics and calibrate a magnet supply. It accompanied the recommissioning of the Damping Ring, where it completed about three tasks in four, for the developer and the others alike. The user approved every action on the plant, at first in the conversation and now with a code that only the person receives. The most serious failure lay elsewhere: in a few answers the language model reported readings that it had never taken. Machine optimisation with simulation, and software support for scientists, will build on this work.}
+Diagnosing a fault in an accelerator requires information that is spread over live signals, equipment records, documents and control software, and that few people master as a whole. \argus{}, a project of the INFN Fifth National Scientific Commission (CSN5), makes these sources available through an assistant based on a language model, which operators, scientists and technical staff question in natural language. It combines the Knowledge Hub, an open-source application that links documents, equipment, fault reports and the layout of the beamline, with \epiks{}, which runs the control system in containers managed through Git. A fault can thus be followed from a magnet to its connection, its control program and a recent change of the configuration. \argus{} is installed at the Beam Test Facility (BTF) with the \daf{} Damping Ring, at SPARC\_LAB and at EuAPS at INFN, and at ELI-NP in Romania. We report on eight weeks of use at INFN, in which the main developer of the control system held three quarters of the conversations, and on the recommissioning of the Damping Ring. In that campaign 72 of 95 tasks were completed, with similar shares for the developer and for the other users; the figure is provisional, because the outcomes were judged by one author, the developer. Actions on the plant require a code that the server shows only to the person who approves. This mechanism has been tested in its parts and used for 19 actions, but not yet verified end to end. The most serious failure was a small number of answers, ten known cases in 515, in which the model reported readings or checks that it had not made. The information security of the system and the risks that remain open are discussed.}
 
 \keywords{Control systems; Accelerator Subsystems and Technologies; Software architectures (event data models, frameworks and databases); Computing (architecture, farms, GRID for recording, storage, archiving, and distribution of data)}
 
@@ -64,56 +64,22 @@ When something fails in an accelerator, the explanation is rarely in one place. 
 \label{sec:intro}
 %=====================================================================
 
-In December 2026 a dipole power supply of the \daf{} Damping Ring reported a connection fault. The obvious suspect was the supply. A user asked \argus{} about it. The assistant read the alarm and looked up which device connects that supply to the network. When the user asked about that device, it checked what else was connected to it. All six supplies were in fault. The problem was not a supply but the connection that they shared.
+The information needed to diagnose a fault in an accelerator is distributed. Alarms are in the control system, connections in an inventory, past behaviour in an archive, and the experience of similar cases in a logbook or in the memory of a few people. In December 2026, for example, a dipole power supply of the \daf{} Damping Ring reported a connection fault. The supply was the obvious suspect, but all six supplies connected to the same network device were in fault, which points to the connection that they share. The signals of the first supply did not show this. It followed from the record of what is connected to what.
 
-No single instrument in the control room shows this. The alarm is in the control system, the list of connections is in an inventory, the past behaviour is in an archive, and the experience of similar cases is in a logbook or in someone's memory. The questions that matter in a control room are seldom \emph{``what is the value of this signal?''}. They are \emph{``why does this device not respond, and what is behind it?''}, \emph{``can we go back to the settings of the last good run?''} or \emph{``what changed since yesterday?''}. Each answer needs several sources, each source has its own tool, and the knowledge of how they fit together is concentrated in a few people.
+The difficulty is greater when the control system is of a new kind. The facilities described here are controlled with \epiks{}~\cite{epik8s}, which applies methods of computing centres to accelerator controls. It makes a control system easier to install and to maintain, but it adds software layers that most operators, scientists and technicians have not met before. To explain why a magnet does not respond, one may have to follow it to its power supply, to the network, to the control program and to the computers on which this program runs. Specialists know their own part of this chain; very few people know all of it.
 
-The concentration is strongest when the control system is of a new kind. The facilities described here are controlled with \epiks{}~\cite{epik8s}, which brings into the control room methods that come from computing centres. It makes a control system easier to install and to maintain, but it also adds layers that most operators, scientists and technicians have never met. To explain why a magnet does not respond, one may have to follow it from its place along the beam to its power supply, to the network, to the control program and to the system of computers on which this program runs. Specialists know their own part of this chain. The whole of it, in detail, is known to very few people, and best of all to one, the main developer of the control system. A facility cannot depend on one person being available. This is a strong reason for an assistant that can look at every layer, for anyone who asks.
+\argus{} (AI-based Retrieval-Grounded Understanding and Supervision for accelerator operations) is a three-year project of INFN, funded by its Fifth National Scientific Commission (CSN5), with units at the Frascati and Legnaro laboratories, at LASA in Milan and in the Central Administration~\cite{argusproposal}. It gives a language model access to what is known about a facility and to its present state, and offers the result to the people who operate it. This paper describes the system and its first use. It presents an open-source store of linked records, the Knowledge Hub, which can be used with or without the assistant (sections~\ref{sec:hub} and~\ref{sec:generic}); an assistant for a control system managed through Git, which examines the software and the network together with the machine (sections~\ref{sec:epik8s} and~\ref{sec:k8s}); the experience of its use at INFN and in the recommissioning of the Damping Ring (sections~\ref{sec:cap} to~\ref{sec:numbers}); and an assessment of the approval of actions, of the reliability of the answers and of information security (sections~\ref{sec:trust} and~\ref{sec:security}).
 
-\argus{} (AI-based Retrieval-Grounded Understanding and Supervision for accelerator operations) is a three-year project of INFN, funded by its Fifth National Scientific Commission (CSN5), with units at the Frascati and Legnaro laboratories, at LASA in Milan and in the Central Administration~\cite{argusproposal}. It gives a language model access to what is known about a facility and to what is happening in it, and puts the result in the hands of the people who run it. This paper presents the system and its first use. Its contributions are:
-\begin{enumerate}[nosep]
-\item \emph{An open store of knowledge.} The Knowledge Hub links documents, equipment and fault reports and, for an accelerator, the layout of the beamline. People can use it with or without the assistant, and it can serve fields other than accelerators (sections~\ref{sec:hub} and~\ref{sec:generic}).
-\item \emph{An assistant for a control system managed through Git.} With \epiks{}~\cite{epik8s} all control programs and services run in containers, and Git records what should be running. The assistant can therefore look not only at the machine, but also at the software and the network that drive it, and can carry out simple operations such as a restart (sections~\ref{sec:epik8s} and~\ref{sec:k8s}).
-\item \emph{Usefulness in operation.} We show how the assistant helped to run the machine, to study it and to keep its services working, and how it accompanied the recommissioning of the Damping Ring (sections~\ref{sec:cap} to~\ref{sec:numbers}).
-\item \emph{Two lessons on trust.} The approval of a person should reach the system directly and not through the language model, and a model with good tools can still invent a reading (section~\ref{sec:trust}).
-\end{enumerate}
+One person has a special role in this work: the main developer of the control system, who also develops \argus{} and is one of the authors. In the following we call this person \emph{the developer}.
 
-The project has two further lines, which build on the same foundations. One will make the optimisation programs of the laboratories, present and future, available through a common interface, and aims to combine them with simulation, so that the effect of a change can be predicted before it is made. The other will support scientists with the software of their experiments. Neither is in operation yet; section~\ref{sec:outlook} describes how they connect to what exists.
-
-The paper is written for readers who know accelerators but not necessarily artificial intelligence or software. Table~\ref{tab:terms} explains the terms that we use. This is a report on a working system, not a controlled experiment: we did not compare work with and without the assistant, and we make no claim about time saved.
-
-\begin{table}[htbp]
-\centering
-\caption{Terms used in this paper.}
-\label{tab:terms}
-\footnotesize
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}X@{}}
-\toprule
-Term & Meaning \\
-\midrule
-EPICS & The software standard on which the control systems of many accelerators are built. \\
-Process variable (PV) & One named signal of the control system, for example the current of a magnet supply. \\
-Control program (IOC) & A program that talks to a group of devices and offers their signals as PVs. \\
-Archiver & The service that records the values of selected PVs over time. \\
-Container, Kubernetes & A container is a program packed with all it needs to run. Kubernetes is the system that starts many containers on a group of computers, watches them and restarts them. \\
-Git, GitOps, ArgoCD & Git keeps the configuration together with the history of its changes, each with author and date. GitOps means that changes are made there, not on the computers. ArgoCD is the program that compares what is running with what is written in Git. \\
-Serial server & A small device that connects instruments with serial lines, such as power supplies, to the network. \\
-Lattice, PALS & The lattice is the ordered list of the magnets and other elements along the beam, with their positions and strengths. PALS is a common format in which laboratories can exchange it. \\
-Language model & A program trained on text that understands questions and writes answers. By itself it knows nothing about a particular machine. \\
-Tool & A defined operation that the language model can request, such as reading a PV or searching the logbook. \\
-Grounded answer & An answer based on facts that the assistant has looked up, not on what the model remembers from its training. \\
-\bottomrule
-\end{tabularx}
-\end{table}
+The paper is a report on a working system and not a controlled experiment. Work with and without the assistant was not compared, and no claim is made about time saved. Technical terms are explained in appendix~\ref{app:terms}.
 
 %=====================================================================
-\section{Related work, and what is new}
+\section{Related work}
 \label{sec:related}
 %=====================================================================
 
-\paragraph{Assistants for accelerators.} Several laboratories are exploring language models that can use tools~\cite{react} (table~\ref{tab:related}). A first group answers from the written records of the laboratory: AccGPT at CERN~\cite{accgpt}, and APS-RAG at the Advanced Photon Source~\cite{apsrag}, which also builds a network of linked facts by letting a language model extract them from logbooks and work requests. A second group is connected to the control system: GAIA at DESY~\cite{gaia}, the design proposed by Sulc et al.~\cite{sulc2024agentic}, and Osprey~\cite{osprey}, which prepares a plan that an operator can review before it runs. A third group works on tuning, either with the language model as the optimiser~\cite{kaiser2025} or with the model in charge of conventional optimisation programs, as recently shown with Osprey at three facilities~\cite{ospreytuning}.
-
-\paragraph{Work on the beam itself.} The EIC-BeamAI collaboration~\cite{eicbeamai} develops automatic tuning, simulations that follow the real machine (\emph{digital twins}) and new diagnostics on the injectors at Brookhaven, with tuning tools already in the control room. It also contributes to common ways of describing accelerators and their data, such as the Particle Accelerator Language Standard (PALS)~\cite{pals}. \argus{} starts from the other side: not from the beam and its model, but from the installed equipment, its controls, its documents and its history. The two approaches need each other: a tuning program works well only on a machine whose components are known and whose faults are understood (section~\ref{sec:outlook}). They meet in the description of the beamline, which the Knowledge Hub links to the equipment and can read and write in PALS (section~\ref{sec:hub}).
+Several laboratories are exploring language models that can use tools~\cite{react} (table~\ref{tab:related}). A first group of systems answers from the written records of the laboratory: AccGPT at CERN~\cite{accgpt}, and APS-RAG at the Advanced Photon Source~\cite{apsrag}, which also extracts linked facts from logbooks and work requests. A second group is connected to the control system: GAIA at DESY~\cite{gaia}, the design proposed by Sulc et al.~\cite{sulc2024agentic}, and Osprey~\cite{osprey}, which prepares plans that an operator reviews before they are executed. A third group works on beam tuning, with the language model as the optimiser~\cite{kaiser2025} or in charge of conventional optimisation programs, as recently shown with Osprey at three facilities~\cite{ospreytuning}. The EIC-BeamAI collaboration~\cite{eicbeamai} develops automatic tuning, digital twins and new diagnostics for the injectors at Brookhaven, and contributes to common descriptions of accelerators such as the Particle Accelerator Language Standard (PALS)~\cite{pals}.
 
 \begin{table}[htbp]
 \centering
@@ -135,19 +101,16 @@ Osprey~\cite{osprey,ospreytuning} & Control system, archive, optimisation progra
 \end{tabularx}
 \end{table}
 
-\paragraph{What is new in \argus{}.} Looking up records, using tools and asking for approval are common to several of these systems. To our knowledge, none of them offers the following combination:\footnote{A system for diagnosing faults in computing clusters that is also called ARGUS~\cite{otherargus} is unrelated to this work.}
-\begin{itemize}[nosep]
-\item \emph{The records describe the plant itself.} They contain the installed devices, their connections and the programs that drive them, taken largely from the same configuration that puts the control system into operation. Documents and fault reports are attached to these devices, and the elements of the beamline are linked to the supplies that feed them.
-\item \emph{The control system is examined together with the machine.} A magnet can stop because of a broken supply, a lost connection, a crashed program or an error in the configuration. The assistant can check all four.
-\item \emph{The store of knowledge stands on its own.} It is a complete open-source application with its own users, access rights and procedures. It remains useful without the assistant, and it can be set up for fields that have nothing to do with accelerators.
-\end{itemize}
+Searching records, using tools and asking an operator for approval are therefore not new. To our knowledge, however, no other system offers the combination presented here.\footnote{A system for diagnosing faults in computing clusters that is also called ARGUS~\cite{otherargus} is unrelated to this work.} First, the records describe the plant itself: the installed devices, their connections and the programs that drive them, taken largely from the same configuration that puts the control system into operation. Second, the control system is examined together with the machine, so that a failed supply, a lost connection, a crashed program and an error in the configuration can be distinguished. Third, the store of knowledge is a complete application with its own users, access rights and procedures, and it can be set up for other fields.
+
+The approval of actions deserves a separate comparison. That a person approves before the machine is changed is established practice. Osprey interrupts the execution of a plan until the operator has reviewed it, and its current documentation describes a check, made by the system and not by the model, that the executed call matches the approved one~\cite{osprey,ospreydocs}. \argus{} applies the same principle under a different condition: the assistant is reached through a general-purpose chat page that has no approval step of its own. The approval is therefore enforced by the server of the facility, for one action at a time, with a single-use code that is bound to the person, to the exact values and to a time limit (section~\ref{sec:safety}). What we add is this implementation and the operational experience that made it necessary, not the principle.
 
 %=====================================================================
-\section{How \argus{} works}
+\section{System description}
 \label{sec:system}
 %=====================================================================
 
-An answer needs two kinds of information (figure~\ref{fig:arch}): what is \emph{known} about the plant, which the Knowledge Hub collects, and what is \emph{happening} in it, which is read at the moment of the question. The language model connects the two. It is not asked what it remembers, but what it can find.
+An answer combines two kinds of information (figure~\ref{fig:arch}): what is known about the plant, collected in the Knowledge Hub, and its present and past state, read when the question is asked. The language model selects the sources and writes the answer.
 
 \begin{figure}[htbp]
 \centering
@@ -189,30 +152,18 @@ An answer needs two kinds of information (figure~\ref{fig:arch}): what is \emph{
 \draw[darr] (4.0,-4.0) -- (4.0,-5.0); \draw[darr] (13.1,-4.0) -- (13.1,-5.0);
 \draw[arr, dashed] (9.0,-7.7) -- (8.4,-7.7);
 \end{tikzpicture}}
-\caption{How \argus{} is built. The Knowledge Hub (left) collects what is known about the plant, from existing sources and from the people who use it. The live systems (right) give its present state and its past values. The \argus{} server combines both for the language model. The dashed arrow shows that the first list of devices and connections is taken from the configuration of the control system.}
+\caption{Architecture of \argus{}. The Knowledge Hub (left) collects what is known about the plant; the live systems (right) give its present state and past values. The \argus{} server combines both for the language model. Dashed arrow: the first list of devices and connections is taken from the configuration of the control system.}
 \label{fig:arch}
 \end{figure}
 
-\subsection{\epiks{}: a control system managed through Git}
+\subsection{The \epiks{} control system}
 \label{sec:epik8s}
 
-In a conventional control system the programs are installed by hand on many computers. Which program runs where, in which version and with which settings, is often known only to the people who set it up. \epiks{}~\cite{epik8s}, developed at Frascati in collaboration with Diamond Light Source, takes a different approach to EPICS~\cite{epics}. All control programs, and the services around them such as the archive and the logbook, run in containers under Kubernetes. INFN and Diamond were, to our knowledge, the first to run fully containerised EPICS control systems in production.
+\epiks{}~\cite{epik8s}, developed at Frascati in collaboration with Diamond Light Source, is based on EPICS~\cite{epics}. All its parts run in containers under Kubernetes. We distinguish \emph{control programs}, which communicate with the devices and publish their signals (EPICS IOCs), and \emph{services}, such as the archive, the logbook and the gateway through which the signals pass.
 
-The essential point is how such a system is managed. The configuration of a facility is kept in Git, and a change is made there, not on the computers. ArgoCD~\cite{argocd} continuously compares what is running with what is written in Git. Where this is enabled it corrects a difference by itself; otherwise it shows the difference until a person applies the change, which is the case for most control programs at our facilities. This way of working is called GitOps. It has three practical benefits:
-\begin{itemize}[nosep]
-\item Git shows what is meant to be running, and any difference from what is running is visible. Every change has an author and a date.
-\item A change that causes trouble can be undone by returning to the previous version.
-\item A program that is restarted, or moved to another computer, starts from the recorded configuration and not from what someone once typed on a machine.
-\end{itemize}
-The comparison does not by itself remove a difference. On 27 December 143 of the 269 control programs described for the three INFN facilities agreed fully with Git, 32 were described but not running, and the others ran with a difference, often a change that nobody had applied yet. In a conventional system such differences usually stay hidden.
+The configuration of a facility is kept in Git and is changed there, not on the computers. ArgoCD~\cite{argocd} continuously compares what is running with what is written in Git. Where this is enabled it corrects a difference by itself; for most control programs at our facilities it shows the difference until a person applies the change. Every change thus has an author and a date and can be undone, and a program that is restarted starts from the recorded configuration. A difference does not disappear by itself, but it is visible: on 27 December 2026, a few days after the period studied here, 143 of the 269 control programs described in Git for the three INFN facilities agreed fully with it, 32 were described but not running, and the others were running with a difference, often a change that had not yet been applied. The values chosen by the operators, such as magnet currents, are not in Git but in a separate service for saved settings.
 
-Git holds the configuration of the programs. The currents and other values chosen by the operators are kept by a separate service for saved settings.
-
-This was done to make controls easier to install and maintain, but it also proved decisive for an assistant. What should be running is in Git, what is running is known to Kubernetes, and ArgoCD says whether the two agree. What changed, when and by whom is in the history. The configuration also names the devices and the lines that connect them, so that a first map of the plant can be drawn from it automatically. And because every control program is installed in the same way, a check or a restart that has been prepared once works for all of them, at every facility.
-
-The assistant is also an answer to the price of this approach. To use such a system fully, one has to know Git, containers and Kubernetes in addition to EPICS and to the machine, and few people combine all this. With the assistant, users can start from what they know, a magnet or a signal, and need not know which layers lie behind it.
-
-Figure~\ref{fig:chain} shows what this means for a fault. Between a magnet and the person who needs it there are several links, each usually the field of a different specialist, and any of them can break. The symptom is often the same. An assistant that sees only the signals can report the symptom. One that sees every link can look for the cause.
+This organisation is what allows an assistant to examine the control system. The intended state is in Git, the actual state is known to Kubernetes, and the history of the changes is recorded. The configuration also names the devices and their connections, from which a first map of the plant is drawn automatically. Because all control programs are installed in the same way, a check or a restart that has been prepared once works for all of them. Conversely, the assistant lowers the threshold of this approach: users can start from a magnet or a signal and need not know Git, containers and Kubernetes. Figure~\ref{fig:chain} shows the chain behind a magnet. A break in any link can produce the same symptom, and each link is usually the field of a different specialist.
 
 \begin{figure}[htbp]
 \centering
@@ -237,54 +188,43 @@ Figure~\ref{fig:chain} shows what this means for a fault. Between a magnet and t
 \node[anchor=east, align=right] at (-1.4,-1.45) {A question\\at each link};
 \node[anchor=east, align=right] at (-1.4,-2.85) {Where \argus{}\\finds the answer};
 \end{tikzpicture}}
-\caption{The chain behind a magnet. A break in any link can stop the magnet, and the symptom is often the same. \argus{} can question every link.}
+\caption{The chain behind a magnet, the question at each link, and the source that \argus{} uses to answer it.}
 \label{fig:chain}
 \end{figure}
 
 \subsection{The Knowledge Hub}
 \label{sec:hub}
 
-A signal can say that a power supply is in fault. Which magnet it feeds, what shares its connection, what the manual says about the alarm and whether the same fault was reported last year is written elsewhere, if it is written at all. The Knowledge Hub~\cite{argushub} brings these records together. People use it through a web page or a mobile application, and the assistant uses it directly. It holds three kinds of record:
-\begin{itemize}[nosep]
-\item \emph{Documents}: procedures, manuals, reports, drawings, notes and logbook entries. A document passes from draft through review to publication, and its author cannot approve it.
-\item \emph{Equipment}: devices, places, control programs and the connections between them, with positions on the floor plans. They are imported from the control system or from existing inventories, or entered by hand.
-\item \emph{Tickets}: faults, requests and planned work, each followed from opening to closure.
-\end{itemize}
+The Knowledge Hub~\cite{argushub} holds three kinds of linked records. \emph{Documents} are procedures, manuals, reports, drawings and logbook entries; they pass from draft through review to publication, and an author cannot approve their own document. \emph{Equipment} comprises devices, places, control programs and the connections between them, imported from the control system or from existing inventories, or entered by hand. \emph{Tickets} are faults, requests and planned work, followed from opening to closure. People use the Hub through a web page or a mobile application; the assistant queries it directly. Because the links are recorded, the Hub can answer questions that no single record contains, such as what a failure would affect or which common cause would explain several faults.
 
-The value is in the links. From a device one reaches its manual, its open faults and everything that shares its connection. This is how, in the example of the introduction, one supply in fault led to the other five. Because the links are recorded, the Hub can also answer questions that no single record contains, such as what a failure would affect, or which common cause would explain several faults.
+For an accelerator the Hub also describes the beamline: the sequence of magnets and instruments, their positions and strengths. Each element is a \emph{position} on this line, kept apart from the unit installed there, so that replacing a magnet does not erase the history of either. The Damping Ring and the BTF transfer lines are described in this way, with 170 elements. For 101 of them the supply that feeds them is recorded, and each of these supplies is linked to its signals. The description can be read from the files of common simulation programs, and it can be read and written in PALS~\cite{pals}. It contains more than PALS, for instance which unit is installed at each position; what PALS cannot hold is reported to the user. In a test, the order, positions, lengths and strengths of all elements were unchanged after writing and reading back. An exchange with the program of another laboratory has still to be tried. The Hub does not calculate the motion of the beam.
 
-For an accelerator the Hub also describes the path of the beam: which magnets and instruments follow one another, where they stand and how strong they are. Each element is a \emph{position} on this path, kept apart from the unit installed there, so that replacing a magnet does not erase the history of either. The Damping Ring and the BTF transfer lines are described in this way, with 170 elements. For 101 of them the supply that feeds them is recorded, and every one of these supplies is linked to its controls. One can therefore go from a quadrupole of the ring to its supply and its signals, and back from a supply in fault to the places where the beam would feel it.
+Three properties make the records suitable for a language model. Every fact keeps its source, to which the answer links. Access rights apply to the assistant as they do to the person who asks. And records are found by meaning as well as by words. The content is still uneven. The equipment is well covered, with about 3000 devices and places and 7000 connections at the three INFN facilities, because it comes largely from the \epiks{} configuration. Apart from logbook entries there are still few documents, and tickets have hardly been used. About one in three of the answers that relied on tools drew on the Hub.
 
-This description is the Hub's own. For the work of a facility it is richer than PALS~\cite{pals}, the common format for exchanging such descriptions: it also records what an instrument measures, the states of a valve, and which unit is installed at each position. It can be read from the files of the common simulation programs, and it can be read and written in PALS. As a test we wrote the ring and the transfer lines in PALS and read them back: the order, positions, lengths and strengths of all elements were unchanged. What PALS has no place for is reported to the user. An exchange with the program of another laboratory has still to be tried. The Hub does not calculate the motion of the beam. That remains the task of the simulation programs.
-
-Three properties make these records fit to be used by a language model. They are \emph{traceable}: every fact keeps its source, and the answer links to the record, so that the user can check it. They are \emph{protected}: the assistant sees only what the person asking may see. And they can be \emph{found}: a search works by meaning as well as by words, so that a question need not use the terms of the manual.
-
-What has been collected so far is uneven. The equipment is well covered, because it comes largely from the \epiks{} configuration: about 3000 devices and places and 7000 connections at the three INFN facilities. Apart from logbook entries there are still few documents, and tickets have hardly been used. Even so, about one in three of the answers that relied on tools drew on the Hub.
-
-\subsection{How a question is answered}
+\subsection{Processing of a request}
 \label{sec:answer}
 
-The user writes, or speaks, a question on the chat page. The language model decides which checks are needed and requests them from the \argus{} server of the facility. The server queries the right systems, several at a time, and returns the results. A single request to diagnose a device, for example, collects its present signals, their recent history, the state of its control program, the related logbook entries and its documentation. The model reads the results, asks for further checks if necessary, and writes the answer, with plots if they help. If the user wants something changed, the server first asks for approval (section~\ref{sec:safety}).
+The user writes, or speaks, a question on the chat page. The language model decides which checks are needed and requests them from the \argus{} server of the facility, which queries the systems concerned and returns the results. A single request to diagnose a device collects its present signals, their recent history, the state of its control program, the related logbook entries and its documentation. The model reads the results, asks for further checks if necessary, and writes the answer, with plots if they help. Changes need an approval (section~\ref{sec:safety}).
 
-For readers interested in the implementation: the server follows the Model Context Protocol~\cite{mcp}, an open standard for connecting language models to tools, and one common program~\cite{argusmcp} is set up for each facility. The chat page~\cite{librechat}, the speech recognition~\cite{whisper} and the recording of the model's steps~\cite{langfuse} are open-source components, as is the Archiver Appliance~\cite{archiver} from which past values are read. The present model is Qwen3.8-27B, of the family described in ref.~\cite{qwen3}. Its parameters are public, and it runs on INFN computers, so that at the INFN facilities no control-system data leave the institute. The tools, the Hub and the approval of actions do not depend on the model. This proved useful at the end of November, when maintenance of some of the servers that run the models made us change to one that needs fewer resources (appendix~\ref{app:model}).
+The server follows the Model Context Protocol~\cite{mcp}, an open standard for connecting language models to tools; one common program~\cite{argusmcp} is configured for each facility. The chat page~\cite{librechat}, the speech recognition~\cite{whisper}, the recording of the model's steps~\cite{langfuse} and the archive of past values~\cite{archiver} are open-source components. The present model, Qwen3.8-27B, of the family described in ref.~\cite{qwen3}, has public parameters and runs on INFN computers, so that at the INFN facilities no control-system data leave the institute. The models need graphics processors (GPUs), which INFN DataCloud, the distributed computing infrastructure of the institute, makes available to the \argus{} project. Part of the model servers run on high-performance computing clusters of INFN, managed by the batch system SLURM, which interLink~\cite{interlink} presents to Kubernetes as nodes with GPUs. In this way \argus{} can use GPUs that are not part of the laboratory's own cluster. INFN develops this technology, and its use here is still experimental. The GPUs are shared with other users. The tools, the Hub and the approval of actions do not depend on the model, which was changed at the end of November 2026 (appendix~\ref{app:model}).
 
-\subsection{Use beyond accelerators}
+\subsection{Application outside accelerators}
 \label{sec:generic}
 
-Little of this design depends on accelerators. The Hub separates its core, which provides records, links, access rights and search, from the field that it serves. What the records \emph{mean} is defined in \emph{packages}: each lists the types of equipment, their possible connections and the kinds of ticket, and states how a failure spreads. The same analysis can therefore follow a fault from a serial server to a magnet, or from a computer to the services that stop with it. Packages for computing services, buildings, safety, environmental monitoring and administration exist, but they have been tested only on example data. We make no claim about their use.
+The Hub separates its core, which provides records, links, access rights and search, from \emph{packages} that define the types of equipment, connections and tickets of a field and how a failure spreads in it. Packages for computing services, buildings, safety, environmental monitoring and administration exist, but have been tested only on example data.
 
-A first real test outside accelerators was made at the end of the period. \epiks{} also supervises technical plant of the Frascati laboratory, such as electrical cabinets, cooling and backup power, with about 30 control programs. On 21 December 2026 an \argus{} server was connected to it, without changes to the program. The main developer of the control system asked how one of the computing rooms was doing. The assistant reported its temperatures, cooling and power, and noticed that one power meter had given no valid value for days. The archive confirms this, although the meter had stopped about half a day earlier than the assistant said. This was a single test, and the Hub does not hold the records of this plant yet.
+A first test outside accelerators was made on 21 December 2026, when an \argus{} server was connected, without changes to the program, to the technical plant of the Frascati laboratory that \epiks{} supervises: electrical cabinets, cooling and backup power, with about 30 control programs. Asked by the developer about one of the computing rooms, the assistant reported its temperatures, cooling and power, and noticed that one power meter had given no valid value for days. The archive confirms this, although the meter had stopped about half a day earlier than the assistant said. This was a single test, and the Hub does not yet hold the records of this plant.
 
-The Hub and the \argus{} server are open source~\cite{argushub,argusmcp}, under the European Union Public Licence and the MIT licence, and records can be imported from widely used products for tickets, documentation and inventories. An accelerator without \epiks{} can also use the Hub, but would have to supply its list of devices and connections from another source.
+The Hub and the \argus{} server are open source~\cite{argushub,argusmcp}, under the European Union Public Licence and the MIT licence. A facility without \epiks{} can use the Hub, but would have to supply its list of devices and connections from another source.
 
-\subsection{Four facilities}
+\subsection{Installations}
 \label{sec:deploy}
 
-\argus{} is installed at four facilities in two countries (table~\ref{tab:deploy}). They differ in purpose, size and age, and all run EPICS with \epiks{}.
+\argus{} is installed at four facilities, all of which run EPICS with \epiks{} (table~\ref{tab:deploy}). The BTF~\cite{btf2003} takes beam from the \daf{} linac; its installation also covers the transfer line and the Damping Ring. SPARC\_LAB~\cite{sparclab} is a photo-injector for free-electron-laser and plasma-acceleration research. EuAPS~\cite{euaps} is the Advanced Photon Sources project of EuPRAXIA~\cite{eupraxia}. ELI-NP~\cite{elinp}, in Romania, is the first installation outside INFN. Its low-energy linac was built by INFN in the SSRIP project, completed in December 2026, in which the Frascati group was responsible for all work packages, including the control system. \argus{} was installed there on 10 December 2026.
 
 \begin{table}[htbp]
 \centering
-\caption{The four facilities. Numbers are rounded; those on the plant and on the Hub refer to 23--25 December 2026, those on use to the period from 27 October to 22 December at INFN and to the run of 14--18 December at ELI-NP (section~\ref{sec:eli}).}
+\caption{The four facilities. The control programs are those described in Git on 27 December 2026 at INFN and at the end of December at ELI-NP; services are not included. The other numbers on the plant and on the Hub are rounded and refer to 23--25 December. The use refers to 27 October--22 December at INFN and to the run of 14--18 December at ELI-NP. Of the 114 conversations at INFN 105 used the server of a facility, and two of these are counted at two facilities, so that the INFN columns add up to 107. The developer is counted among the users of each facility.}
 \label{tab:deploy}
 \footnotesize
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.0cm}YYYY@{}}
@@ -293,7 +233,7 @@ The Hub and the \argus{} server are open source~\cite{argushub,argusmcp}, under 
 \midrule
 Purpose & Test beams; storage ring for the REDD experiment & Photo-injector, plasma acceleration & Betatron radiation source, being built & Linac of a nuclear-physics facility \\
 \midrule
-Control programs and services & 80 & 140 & 60 & 56 (programs only) \\
+Control programs described in Git & 85 & 129 & 55 & 56 \\
 Signals recorded over time & 2400 & 1900 & 3100 & -- \\
 Devices and places in the Hub & 1200 & 1200 & 700 & 500 \\
 Connections in the Hub & 3200 & 2700 & 900 & 1100 \\
@@ -305,33 +245,27 @@ People who used it & 7 & 5 & 1 & 3 \\
 \end{tabularx}
 \end{table}
 
-The Beam Test Facility (BTF)~\cite{btf2003} takes beam from the \daf{} linac; its installation also covers the transfer line and the Damping Ring. SPARC\_LAB~\cite{sparclab} is a photo-injector for free-electron-laser and plasma-acceleration research. EuAPS~\cite{euaps} is the Advanced Photon Sources project of EuPRAXIA~\cite{eupraxia}. ELI-NP~\cite{elinp} is the first installation outside INFN. It was completed on 10 December 2026 and was used in the last run and the delivery of that month (section~\ref{sec:eli}).
-
-ELI-NP was a real test of whether the system can be moved. The site has its own computers and its own user accounts, and no processors suited to language models; it uses the INFN models remotely. The complete system, with its own Hub, was adapted through settings kept in the facility's own files, and access to the logbook, to the saved settings and to a daily report followed within a week.
+ELI-NP has its own computers and user accounts, and its own Hub, but no processors suited to language models. The conversations, the logs and the records of the Hub are kept at ELI-NP; the questions, and the results of the tools needed to answer them, are sent to the models at INFN for processing. The system was adapted through settings kept in the facility's own files, without changes to the program. The installation therefore shows that \argus{} can be moved to another laboratory, but not yet that a group independent of its developers has chosen it.
 
 %=====================================================================
 \section{Data and method}
 \label{sec:method}
 %=====================================================================
 
-We examined all conversations recorded at INFN from 27 October to 22 December 2026: 114 conversations of 12 people. None was excluded, users are not named, and quotations are translated and shortened.
+We examined all conversations recorded at INFN from 27 October to 22 December 2026: 114 conversations of 12 people, with 515 answers. None was excluded. Users are not named, and quotations are translated and shortened. The use at ELI-NP was examined separately and in less detail (section~\ref{sec:eli}); it is not included in any other number of this paper.
 
-One person held 84 of the conversations, many of them tests: the main developer of the control system, who also develops \argus{} and is one of the authors. We call this person \emph{the developer}. No one knows better how the controls and the devices work, and this matters for the results in two ways. It made the developer the right person to test the assistant, because an expert recognises a wrong answer. But an expert also asks precise questions, and cannot show whether the assistant helps those who lack this knowledge. The 30 conversations of the other 11 people can. None of them took part in building \epiks{}, and its way of working is new to them. We therefore give most weight to these conversations, and we say for the main examples who asked. Six of these 11 people, who held 20 of the 30 conversations, are also authors of this paper.
+The developer held 84 of the 114 conversations, many of them tests. An expert recognises a wrong answer, but also asks precise questions, and cannot show whether the assistant helps those who lack this knowledge. We therefore give most weight to the 30 conversations of the other 11 people, none of whom took part in building \epiks{}, and we say for the main examples who asked.
 
-The use at ELI-NP was examined separately and in less detail (section~\ref{sec:eli}). It is not included in any other number of this paper.
+Two limits of this material must be kept in mind. Six of the 11 people, who held 20 of the 30 conversations, are also authors of this paper: the evidence of usefulness in section~\ref{sec:cap} is in large part the experience of authors with their own use. And the examples were chosen to show what the system can do; they are not a random sample. Whenever possible the result was checked in a source other than the conversation, that is in the archive, the configuration history or the logbook, and table~\ref{tab:help} states this source for each case.
 
-Whenever possible we checked the result in a source other than the conversation: the archive, the configuration history or the logbook. Table~\ref{tab:help} states for each case what supports it. The examples were chosen to show what the system is useful for. They were not drawn at random.
-
-Only the campaign of section~\ref{sec:redd} was analysed task by task. Its requests were grouped into 95 tasks, each one goal of the user, and each task was labelled as completed, partly completed or failed. An AI tool proposed the labels and one of the authors reviewed them. This author is the developer described above, who therefore also judged the 45 tasks of their own conversations. There was no second, independent reviewer. Appendix~\ref{app:numbers} gives further details.
+Only the campaign of section~\ref{sec:redd} was analysed task by task. Its requests were grouped into 95 tasks, each one goal of the user, and each task was labelled as completed, partly completed or failed. An AI tool proposed the labels and the developer reviewed them, including those of the 45 tasks of their own conversations. The review changed none of the proposed labels; four were lowered later, when an error in one of our tools was found (section~\ref{sec:limits}). There was no independent reviewer. Appendix~\ref{app:numbers} gives further details.
 
 %=====================================================================
-\section{What \argus{} is useful for}
+\section{Operational use}
 \label{sec:cap}
 %=====================================================================
 
-People came to \argus{} with three kinds of need: to run the machine, to study it, and to keep its controls and computing services working. Figure~\ref{fig:use} shows what users other than the developer asked for. They mostly read, searched and diagnosed. They rarely asked for a change on the machine. Table~\ref{tab:help} lists eight cases in which they were helped. In most of them the answer was not in the place where the user was looking.
-
-In 24 of the 30 conversations, held by ten of the eleven people, the assistant looked beyond the signals and the equipment records: into the control programs, the network, the computers or the history of the configuration. These are the layers that \epiks{} has changed most and that its users know least. The need for help across the whole chain is therefore not only an assumption of the project. It is visible in the use.
+Users other than the developer mostly read, searched and diagnosed; they rarely asked for a change on the machine (figure~\ref{fig:use}). In 24 of their 30 conversations, held by ten of the eleven people, the assistant used at least one tool that examines control programs, computers, the network or the history of the configuration, and not only signals and equipment records. These are the layers that \epiks{} has changed most. Table~\ref{tab:help} lists eight cases in which these users were helped.
 
 \begin{figure}[htbp]
 \centering
@@ -343,18 +277,18 @@ In 24 of the 30 conversations, held by ten of the eleven people, the assistant l
 \addplot[fill=blue!45, draw=blue!70] coordinates {(22,State of the machine) (20,Documents and equipment) (19,Diagnosis) (18,Control programs) (10,Past values and plots) (1,Logbook) (1,Saved settings) (1,Changing a signal)};
 \end{axis}
 \end{tikzpicture}
-\caption{What people other than the developer used \argus{} for. Each bar gives the number of their 30 conversations in which that kind of tool was used; one conversation can count in several bars.}
+\caption{Use of \argus{} by people other than the developer: number of their 30 conversations in which each kind of tool was used. One conversation can count in several bars.}
 \label{fig:use}
 \end{figure}
 
 \begin{table}[htbp]
 \centering
-\caption{Eight cases in which users other than the developer were helped. The last column says what supports the result.}
+\caption{Eight cases in which users other than the developer were helped, chosen as examples. The last column states what supports the result.}
 \label{tab:help}
 \footnotesize
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}YY>{\raggedright\arraybackslash}p{2.8cm}@{}}
 \toprule
-The problem & What \argus{} found or did & What it meant for the user & Support \\
+The problem & What \argus{} found or did & Consequence for the user & Support \\
 \midrule
 \multicolumn{4}{@{}l}{\emph{Running the machine}} \\
 A dipole supply in fault & All six supplies on the same serial server were in fault & One shared cause to look for, not a broken supply & Archive and logbook \\
@@ -373,54 +307,23 @@ A beam-position monitor that ignored commands & Forgotten processes in the instr
 \end{tabularx}
 \end{table}
 
-\subsection{Running the machine}
+\subsection{Machine operation}
 \label{sec:rca}
 
-\paragraph{Asking about the machine.} The most common request is a short question: \emph{``the dipoles?''}, \emph{``which supplies have problems?''}. The assistant finds the devices, reads their signals, and adds what a control panel does not show: which program serves them, whether it runs, and where the device stands. The same kind of question shows why a language model needs a facility behind it. Asked without access to the tools, the model took \emph{``the dipoles of the accumulator''} for parts of a battery. With the tools, it answered correctly two minutes later.
+The most common request is a short question about the state of a group of devices. The assistant finds the devices, reads their signals, and adds which program serves them, whether it runs, and where the device stands. Without access to the tools the same model has no such knowledge: it took ``the dipoles of the accumulator'' for parts of a battery.
 
-\paragraph{One fault or six? (Damping Ring, 14--16 December.)} Figure~\ref{fig:workflow} follows the case of the introduction step by step. The decisive information was not in the signals of the faulty supply. It was in the record of what is connected to what. One step went wrong: the assistant dated the fault about seven hours too early (section~\ref{sec:limits}), but the conclusion did not depend on that time. The archive still showed intermittent faults on 20--21 December, and the logbook of the experiment independently reports one on another supply of the same line. The repair needs work in the field.
+\paragraph{Shared fault of six supplies (Damping Ring, 14--16 December).} A user asked about a dipole supply in fault. The assistant read the alarm, found in the Hub the serial server through which the supply is connected and, when asked about this device, verified that it answered on the network and that the other five supplies connected to it were in fault too. The conclusion, one fault of the shared connection, is supported by the archive, which shows intermittent faults until 20--21 December, and by the logbook of the experiment, which reports one on another supply of the same line. The assistant dated the start of the fault about seven hours too early (section~\ref{sec:limits}); the conclusion does not depend on this. The repair requires work in the field.
 
-\begin{figure}[htbp]
-\centering
-\resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[font=\footnotesize, node distance=6mm and 7mm,
-  st/.style={draw, rounded corners=2pt, fill=blue!6, align=center, minimum height=12mm, text width=29mm},
-  bad/.style={st, fill=red!14},
-  hu/.style={st, fill=orange!15}, res/.style={st, fill=green!12},
-  src/.style={font=\scriptsize\itshape, text=gray!60!black}, >={Stealth[length=2mm]}]
-\node[hu] (q) {User: ``what is the state of the dipole supply?''};
-\node[st, right=of q] (s1) {The supply does not communicate: major alarm};
-\node[bad, right=of s1] (s2) {A start time is read from the archive, but it is wrong};
-\node[st, right=of s2] (s3) {The supply is connected to a serial server: here is its rack and room};
-\node[hu, below=11mm of s3] (q2) {User: ``and the serial server in the middle?''};
-\node[st, left=of q2] (s4) {The serial server answers on the network};
-\node[st, left=of s4] (s5) {The other five supplies connected to it are in fault too};
-\node[res, left=of s5] (r) {\textbf{Conclusion}: one shared fault of the connection, not a broken supply};
-\node[src, above=0mm of s1] {signals};
-\node[src, above=0mm of s2] {archive};
-\node[src, above=0mm of s3] {Knowledge Hub};
-\node[src, below=0mm of s4] {network test};
-\node[src, below=0mm of s5] {Knowledge Hub, signals};
-\draw[->] (q) -- (s1); \draw[->] (s1) -- (s2); \draw[->] (s2) -- (s3);
-\draw[->] (s3) -- (q2); \draw[->] (q2) -- (s4); \draw[->] (s4) -- (s5); \draw[->] (s5) -- (r);
-\end{tikzpicture}}
-\caption{A real diagnosis at the Damping Ring, reconstructed from the record of the conversation. The user's questions are in orange, the checks of the assistant in blue, and the one that went wrong in red; the source of each result is in italics.}
-\label{fig:workflow}
-\end{figure}
+\paragraph{Two causes for one symptom (SPARC\_LAB, 2--3 December).} A control program that serves several magnets kept restarting. Its log showed that two supplies did not answer and that the program gave up at each start, so that two absent devices stopped healthy magnets. The next morning the program failed again, this time because a change had misplaced a few lines of the configuration file. After a first repair the assistant read the new version and showed that the error was still present. The first cause was in the hardware and the second in a text file; from the control room they could not be distinguished.
 
-\paragraph{Same symptom, two causes (SPARC\_LAB, 2--3 December).} The developer asked what was wrong with a dipole. The assistant found that the control program, which serves several magnets, kept restarting, and read in its log why: two supplies did not answer, and the program gave up at each start. Two absent devices were stopping healthy magnets. The next morning the program failed again, and another user reported it. This time the cause was a change in the configuration file, in which a few lines had been moved to the wrong place. When the user reported a repair, the assistant read the new version and showed that the error was still there. The first cause was in the hardware and the second in a text file. From the control room the two looked the same.
+\paragraph{Preparation of a beam test.}\label{sec:wp} The developer gave the assistant a file with the currents of 69 magnet supplies, which it converted into a set of machine settings that can be recalled. This took four attempts, and three values were missing; the present version of the tool compares such a file with the list of installed devices first. In tests of quadrupole supplies that had not been used for years, the assistant set the current step by step and compared it with the value read back. One supply did not switch on, and the problem was traced to its serial line.
 
-\paragraph{Preparing a beam test.}\label{sec:wp} To prepare the transfer line for the Damping Ring, the developer gave the assistant a file with the currents of 69 magnet supplies, and the assistant turned it into a set of machine settings that can be recalled at any time. It took four attempts, and three values were missing; later versions of the tools check such a file against the list of installed devices first. In tests on quadrupole supplies that had not been used for years, the assistant set each current step by step and compared it with the value read back. One supply never switched on, and the assistant traced the problem to its serial line.
+\paragraph{Logbook.} The assistant drafts a logbook entry from the conversation and stores it under the user's name after approval. It also searches past entries: at SPARC\_LAB it retrieved an earlier optimisation and compared its settings with the present ones. A separate service writes a report on each facility every night.
 
-\paragraph{Logbook.} The assistant writes a logbook entry from the conversation, shows it, and stores it under the user's name after approval. It also reads the logbook as the memory of past runs: at SPARC\_LAB it found an earlier optimisation, listed the settings that had been reached and compared them with the present ones. A separate service writes a report on each facility every night, and these reports became part of the logbook of the experiment.
-
-\subsection{Studying the machine}
+\subsection{Machine studies}
 \label{sec:calib}
 
-\paragraph{Calibrating a magnet supply with a scientist (SPARC\_LAB, 3 December).} A dipole supply showed a current that agreed neither with the value that had been set nor with the current measured in the field. The user, who is not a developer, needed three things that were in three different places: the live values, the source code of the control program and its configuration. The assistant found in the code the two formulas that convert the currents. The user gave two measured points. The assistant noticed that the displayed values already contained the old factor, removed it, and computed the correct factors. At the user's request it applied them, warned that they would be lost at the next restart, and gave the lines to make them permanent. The user checked the supply, stored the new factors in the configuration, and closed with \emph{``verified in the field, great job''}.
-
-Figure~\ref{fig:calib} shows the effect in the archive. Before the correction the current read back was about three quarters of the current set. In the 17 days after it, the two agree.
-
+\paragraph{Calibration of a magnet supply (SPARC\_LAB, 3 December).} The current read from a dipole supply agreed neither with the value set nor with the current measured in the field. The user, who is not a developer, needed the live values, the source code of the control program and its configuration. The assistant found in the code the two formulas that convert the currents, noticed that the displayed values already contained the old factor, and computed new factors from two points measured by the user. At the user's request it applied them, warned that they would be lost at the next restart, and gave the lines that make them permanent. The user verified the supply in the field and stored the new factors. Before the correction the current read back was about three quarters of the current set; in the following 17 days the two agree (figure~\ref{fig:calib}).
 
 \begin{figure}[htbp]
 \centering
@@ -443,68 +346,36 @@ Figure~\ref{fig:calib} shows the effect in the archive. Before the correction th
 \label{fig:calib}
 \end{figure}
 
-\paragraph{Looking at past data.} The assistant reads the archive and draws trends, comparisons, correlations and spectra in the conversation, for a request as simple as \emph{``is there a correlation between these two currents in the last two hours? make a graph''}. It also prepares requests to record more signals: at EuAPS, for the developer, it arranged the recording of all 775 signals of the beam cameras. Users have also asked for short programs to analyse the archive on their own.
+\paragraph{Analysis of past data.} The assistant reads the archive and draws trends, correlations and spectra in the conversation. It also prepares requests to record more signals: 26 signals of the RF system at the Damping Ring for a user, and all 775 signals of the beam cameras at EuAPS for the developer. Users have also asked for short programs to analyse the archive on their own.
 
-\subsection{Keeping controls and services working}
+\subsection{Controls and computing services}
 \label{sec:k8s}
 
-In a modern control system part of the machine is a group of computers. Those who maintain the computers need to know what a fault means for the beam, and those who run the beam need to know when a fault is not in the machine. The assistant can speak to both.
+\paragraph{Localisation of a fault.} At the Damping Ring the assistant reported that two delay generators had a problem on their instrument line, while their network connection was sound, which directs the repair. It has also reported computers that were down, estimated when a disk would be full, and shown that the cameras did not overload the network.
 
-\paragraph{Finding where the fault is.} At the Damping Ring the assistant told a user that two delay generators had a problem on the line that connects the instruments, while their network connection was sound. This directs the repair to the right place. It has also reported computers that were down, estimated when a disk would be full, and shown that the cameras were not overloading the network.
+\paragraph{Restart of a control program.} The user asks for the restart by name. The assistant shows which program will be restarted, whether it agrees with Git, and that its signals will be missing until it is back. After approval (section~\ref{sec:safety}) Kubernetes starts a fresh copy from the recorded configuration. The server acts only on the programs of its own facility, refuses to stop a program that ArgoCD would start again at once, and never changes the configuration. In the campaign of section~\ref{sec:redd} three users other than the developer asked eleven times to stop or restart the program of a beam-position monitor or of a delay generator. Eight requests were completed; in two the program restarted but the fault remained, and one received no answer.
 
-\paragraph{Restarting a control program.} In a conventional system this means knowing on which computer the program runs, logging in and knowing the right commands. Here the user asks for it by name in the conversation. The assistant shows which program will be restarted, whether it agrees with Git, and that its signals will be missing until it is back. When the user has approved (section~\ref{sec:safety}), Kubernetes starts a fresh copy from the recorded configuration, and the assistant can check that it runs and that its signals have returned. The \argus{} server sets the limits: it acts only on the programs of its own facility, it refuses to stop a program that ArgoCD would start again at once, and a restart never changes the configuration.
+\paragraph{Services.} The services are managed through Git like the control programs, which allows three engineers to operate the control systems of three facilities~\cite{epik8s}. On 17 November a user at the BTF found the signals of a magnet invalid. The assistant blamed a control program; the user recognised that the gateway was the cause and asked for its restart, after which the signals returned. The operation was simple, but the diagnosis needed the person. The checks made before a restart are complete only for control programs so far.
 
-In the campaign of section~\ref{sec:redd} three users other than the developer asked eleven times to stop or restart the program of a beam-position monitor or of a delay generator. Every action carried out had been approved by a person. Eight requests were completed. In two the program restarted but the fault remained, and one received no answer. A restart has become easy; it is not always the cure (section~\ref{sec:limits}).
+\paragraph{Leftover programs.} Because Git describes what should be running, the assistant can also find what should not. At SPARC\_LAB it found seven programs that no longer belonged to the installation, one of them running for eight months, and removed them after confirmation by the developer. Such programs can compete with the current ones for the same device.
 
-\paragraph{Keeping the installation in order.} Because Git says what should be running, the assistant can also find what should not. At SPARC\_LAB the developer asked whether any programs had been left behind. The assistant found seven that no longer belonged to the installation, one of them running for eight months, and removed them after confirmation. Forgotten programs of this kind can compete with the current ones for the same device.
-
-\paragraph{Managing the services.} The archive, the logbook and the other services run in containers and are managed through Git like the control programs, so that one method serves for all. This keeps the work within reach of a small group: three engineers operate more than 190 control programs at three facilities~\cite{epik8s}. \argus{} adds a way to question this installation in plain words, also for those who are not computing experts. At BTF, on 17 November, a user other than the developer found the signals of a magnet invalid. The assistant blamed a control program. The user recognised instead the gateway, the service through which the signals pass, and asked for its restart; the signals came back. The archive was restarted in the same conversation. The user had approved each restart in the conversation (section~\ref{sec:safety}). The case shows both sides: the operation was easy, and the diagnosis still needed the person. The checks made before a restart are complete only for control programs so far, and extending them to the services is the next step.
-
-\subsection{First use outside INFN: the December run at ELI-NP}
+\subsection{The December run at ELI-NP}
 \label{sec:eli}
 
-ELI-NP used \argus{} during its run of 14--18 December 2026. For this use we did not read the conversations. We examined how many there were, the log in which the \argus{} server notes each check and each approval, and the archive of the facility, which shows what happened on the machine. Three people held ten conversations. Eight of them were held by the developer, so that the run shows that the system works in another laboratory, not yet that its staff have adopted it. The longest one, however, with 109 checks, was held by a member of the ELI-NP staff, who was examining interlocks of the solenoid supplies.
+ELI-NP used \argus{} during its run of 14--18 December 2026. We did not read these conversations. We examined their number, the log in which the \argus{} server notes each check and each approval, and the archive of the facility. Three people held ten conversations, eight of them the developer; the run therefore shows that the system works in another laboratory, not that its staff have adopted it. The longest conversation, with 109 checks on interlocks of the solenoid supplies, was held by a member of the ELI-NP staff.
 
-Three results can be confirmed in the archive. In the last two the log does not name the signal that was changed, and we recognise the action by its time.
-\begin{itemize}[nosep]
-\item \emph{Completing the archive.} The assistant took the 142 signals of a saved configuration of the machine and compared them with those being recorded. Sixteen were missing. After approval it had them added, and their history begins that afternoon.
-\item \emph{Setting a magnet.} A current of \SI{100}{A} was requested for a solenoid. The new setting appears in the archive in the same second in which the server accepted the approval. The supply reached the current about ten minutes later; we do not know why it took so long.
-\item \emph{Clearing an interlock.} The search in the manuals had not been set up, so the assistant looked for the reset command in the source files of the control panel, kept in Git. The interlock of a solenoid supply cleared seven seconds after the approval. It came back about 50 minutes later: a reset removes the sign of a fault, not its cause.
-\end{itemize}
+Three results are confirmed in the archive; in the last two the log does not name the signal that was changed, and the action is recognised by its time. The assistant compared the 142 signals of a saved configuration with those being recorded, found that 16 were missing and, after approval, had them added. A current of \SI{100}{A} was requested for a solenoid, and the new setting appears in the archive in the same second in which the server accepted the approval; the supply reached the current about ten minutes later, for a reason that we do not know. The interlock of a solenoid supply cleared seven seconds after the approval of a reset, for which the assistant had found the command in the files of the control panel; it came back about 50 minutes later, because a reset does not remove the cause.
 
-The run also showed what a new installation still lacks. Besides the manuals, the program logs could not be searched. The logbook and the service for saved settings refused several requests, because the sign-in of the user had not reached them. One of these requests, to store the settings of the machine, had already been approved: an approval does not replace the permission of the service.
+The run also showed what a new installation lacks. The manuals and the program logs could not yet be searched. The logbook and the service for saved settings refused several requests because the sign-in of the user had not reached them, one of them after approval: an approval does not replace the permission of the service.
 
 %=====================================================================
-\section{First campaign: bringing the \daf{} Damping Ring back into operation}
+\section{Recommissioning of the \daf{} Damping Ring}
 \label{sec:redd}
 %=====================================================================
 
-REDD is an experiment on the slow extraction of positrons from the \daf{} Damping Ring~\cite{redd2026}. In December 2026 the ring and its transfer line, parts of which had not been powered for years, were brought back with a new control system based on \epiks{}, while the old one was replaced line by line. This was the most intense use of \argus{} so far: six people held 36 conversations in three weeks, 16 of them by people other than the developer. Table~\ref{tab:timeline} sets the work of the assistant beside the progress of the machine, taken from the logbook of the experiment~\cite{reddlog}.
+REDD is an experiment on the slow extraction of positrons from the \daf{} Damping Ring~\cite{redd2026}. In December 2026 the ring and its transfer line, parts of which had not been powered for years, were brought back into operation, while the old control system was replaced by \epiks{} line by line. Six people held 36 conversations with \argus{} in three weeks (1--21 December), 16 of them by people other than the developer.
 
-\begin{table}[htbp]
-\centering
-\caption{The campaign. The progress of the machine is taken from the REDD logbook~\cite{reddlog} and, before 10 December, from entries read or written through the assistant.}
-\label{tab:timeline}
-\footnotesize
-\begin{tabularx}{\textwidth}{@{}p{1.7cm}YY@{}}
-\toprule
-Date & The machine & \argus{} \\
-\midrule
-30 Nov & Transfer-line quadrupoles not responding after their serial servers were restarted & Found old connections that blocked them; restarted the control programs; reported one channel that stayed dead \\
-2--3 Dec & Step tests of the quadrupoles; ring correctors switched on & Carried out the steps; stopped when a corrector showed a current that nobody had asked for \\
-7 Dec & Change from the old control system to \epiks{} & Asked whether the change was complete, showed that it was not and listed the lines still to be moved \\
-9--12 Dec & First measurements of the response of the beam; ring quadrupoles switched on & Restarted the programs of the beam-position monitors; plotted the currents \\
-14--17 Dec & Scans of RF and quadrupoles; injection at \SI{450}{MeV} & Found the shared fault of figure~\ref{fig:workflow}; added 26 RF signals to the archive \\
-18--20 Dec & Positrons at \SI{288}{MeV}, electrons at \SI{450}{MeV} & Helped to recover beam-position monitors; gave a wrong explanation of a beam loss (section~\ref{sec:limits}) \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-About three tasks in four were completed (figure~\ref{fig:tasks}), and the share was nearly the same for the developer (35 of 45) and for the other users (37 of 50). The second figure is the more interesting one. These users do not have the developer's knowledge of the controls, and they asked more often for the cause of a fault (21 of their tasks, against 11). The two groups did not ask for the same things and the numbers are small, so this is an indication and not a comparison. It suggests that one need not be an expert of the control system to get useful work from the assistant.
-
-The assistant did best where the task was to find and explain. It did less well where something had to be changed on the machine, mostly because old supplies did not reach the requested current. In those cases it noticed the discrepancy and stopped, which is what an operator would want.
-
-Twenty-three tasks were not fully completed, and the reasons differ. In six the answer did not arrive or the conversation broke off. In five the device did not follow, or its fault remained. In eight the answer was wrong, inconsistent or incomplete; four of these gave a wrong date or period because of an error in our archive tool. In three the cause was not found, and one needed a change that the assistant cannot make. Of the six tasks that failed altogether, five failed because no answer arrived, and only one because of a wrong conclusion. Most of these failures are thus technical, and their causes are known (section~\ref{sec:limits}).
+The progress of the machine is documented in the logbook of the experiment~\cite{reddlog}. The campaign began with step tests of the transfer-line quadrupoles and of the ring correctors, which the assistant carried out step by step. After the change to the new control system on 7 December it listed the lines that had still to be moved. During the first measurements of the beam response (9--12 December) it restarted the programs of the beam-position monitors. During the RF and quadrupole scans and the injection at \SI{450}{MeV} (14--17 December) it found the shared fault of section~\ref{sec:rca} and had the RF signals recorded. On 18--20 December, with positrons at \SI{288}{MeV} and electrons at \SI{450}{MeV}, it helped to recover beam-position monitors, but gave a wrong explanation of a beam loss (section~\ref{sec:limits}).
 
 \begin{figure}[htbp]
 \centering
@@ -520,181 +391,213 @@ Twenty-three tasks were not fully completed, and the reasons differ. In six the 
 \legend{completed (72),partly completed (17),failed (6)}
 \end{axis}
 \end{tikzpicture}
-\caption{Outcome of the 95 tasks of the campaign, by kind of task.}
+\caption{Outcome of the 95 tasks of the campaign by kind of task, as labelled by one author (section~\ref{sec:method}).}
 \label{fig:tasks}
 \end{figure}
 
+Of the 95 tasks 72 were completed (figure~\ref{fig:tasks}), 35 of 45 for the developer and 37 of 50 for the other users. The other users asked more often for the cause of a fault (21 of their tasks, against 11). The two groups did not ask for the same things, the numbers are small, and the labels come from a single reviewer (section~\ref{sec:method}); the similar shares are therefore an indication, not a comparison. The share of completed tasks was highest where information had to be found or explained, and lowest where something had to be changed on the machine, mostly because old supplies did not reach the requested current. In those cases the assistant noticed the discrepancy and stopped.
+
+Twenty-three tasks were not fully completed. In six the answer did not arrive or the conversation broke off; in five the device did not follow, or its fault remained; in eight the answer was wrong, inconsistent or incomplete, four of them because of an error in our archive tool; in three the cause was not found; and one needed a change that the assistant cannot make. Of the six tasks that failed altogether, five failed because no answer arrived and one because of a wrong conclusion.
+
 %=====================================================================
-\section{How well does it work?}
+\section{Performance}
 \label{sec:numbers}
 %=====================================================================
 
-Table~\ref{tab:numbers} gathers the main figures in words, together with what each of them does not show. Two deserve a comment.
+Table~\ref{tab:numbers} gives the main results together with their limits.
 
 \begin{table}[htbp]
 \centering
-\caption{The main results, what they tell us and what they do not. Exact values are in brackets. The first three rows and the last one refer to the campaign of section~\ref{sec:redd}, the others to the whole period.}
+\caption{Main results and their limits. The first three rows and the last one refer to the campaign of section~\ref{sec:redd}, the others to the whole period at INFN.}
 \label{tab:numbers}
 \footnotesize
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.0cm}YY@{}}
 \toprule
-Result & What it tells us & What it does not tell us \\
+Result & What it indicates & What it does not show \\
 \midrule
-\textbf{3 tasks in 4} were completed (72 of 95) & The assistant was useful in real work & Judged by one author; no comparison with work without the assistant \\
-\textbf{Half} of the answers came within one minute, nine in ten within about three (\SI{193}{s}) & It is fast enough for use during a shift & Whether time was saved overall \\
-\textbf{4 answers in 10} combined three or more kinds of source (57 of 148 that used tools) & It does the work of putting information together & Whether the combination was always right \\
+72 of 95 tasks completed (76\%) & The assistant was useful in real work & Judged by one author, the developer; provisional; no comparison with work without the assistant \\
+Half of the answers within one minute, nine in ten within \SI{193}{s} & Fast enough for use during a shift & Whether time was saved overall; the times depend on the load of the shared GPUs \\
+57 of the 148 answers that used tools combined three or more kinds of source & Information from several sources is put together & Whether the combination was always right \\
 \midrule
-\textbf{Almost 9 answers in 10} that contain a precise number or a name had all of these in the data (190 of 215); by chance it would be about 1 in 10 & The values that it reports are almost always real ones & Whether they belong to the right device and time, or support the conclusion \\
-\textbf{About 1 answer in 100} contained invented results (6 known cases in 515) & The model can invent, even with good tools & The true rate: there may be cases that we did not find \\
+In 190 of the 215 answers with decimal numbers or names of signals and devices (88\%), all of these were found in the data; expected by chance: 9\% & The decimal numbers and names that it reports are almost always real & Whether they belong to the right device and time, or support the conclusion; whole numbers are not included, because they often match by chance \\
+10 of 515 answers contained invented results (known cases) & The model can invent results, even with working tools & The true rate: there may be cases that we did not find \\
 \midrule
-\textbf{88 in 100} requests to the tools succeeded; 6 returned a useful ``not there'', 3 were mistakes of the model and 3 failures of the systems & The connection to the plant is reliable enough for daily use & Whether the request was the right one \\
+88 of 100 requests to the tools succeeded; 6 returned a useful ``not there'', 3 were mistakes of the model and 3 failures of the systems & The connection to the plant is reliable enough for daily use & Whether the request was the right one \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-The first is the share of answers whose details were found in the data. We took every decimal number and every name of a signal or device in the answers of the present model, and looked for it in what the tools had returned, or the user had written, in the same conversation (appendix~\ref{app:trace}). In 190 of the 215 answers that contain such details, all of them were there. In 21 of the other 25 the difference was only shorthand or a simple calculation. This is a strong sign that the assistant reports what it reads. It is not a proof that its answers are right: a correct number can still support a wrong conclusion, and the comparison cannot see a check that was claimed but never made. The model used before gave similar results in the checks that we could repeat (appendix~\ref{app:model}).
+To test whether the assistant reports what it reads, we took every decimal number and every name of a signal or device in the answers of the present model and looked for it in what the tools had returned, or the user had written, in the same conversation (appendix~\ref{app:trace}). In 190 of the 215 answers that contain such details all of them were found; in 21 of the other 25 the difference was only shorthand or a simple calculation. This does not prove that the answers are right: a correct number can support a wrong conclusion, and the comparison cannot detect a check that was claimed but never made.
 
-The second is a figure that is missing. The share of answers in which \emph{every} statement is supported by a source has not been measured. An automatic test cannot replace people here: someone has to read the answers and compare them with the data. This check, on a random sample and by two independent readers, is the natural next step. It is also needed to test the target of the project, which is to halve the number of unsupported answers with respect to a language model without access to the facility~\cite{argusproposal}.
+The share of answers in which \emph{every} statement is supported by a source has not been measured. It requires people who read the answers and compare them with the data, on a random sample and with two independent readers. The same measurement is needed to test the target of the project, which is to halve the number of unsupported answers with respect to a language model without access to the facility~\cite{argusproposal}.
 
 %=====================================================================
-\section{Can it be trusted? Two lessons, and other limits}
+\section{Approval of actions and reliability of answers}
 \label{sec:trust}
 %=====================================================================
 
-\subsection{Who approves an action?}
+\subsection{Approval of actions}
 \label{sec:safety}
 
-\argus{} can act: it can set a current, restart a control program or store a logbook entry. Every such action needs an approval. The first request never acts. The server shows a description of what is about to happen, which it writes itself, and creates a code. The action is carried out only if the same request comes back with the code, from the same person, with exactly the same values and within ten minutes (figure~\ref{fig:approval}).
+\argus{} can set a current, restart a control program or store a logbook entry. Each of these actions needs an approval, in two steps (figure~\ref{fig:approval}). The first request never acts: the server answers with a description of the action and creates a six-digit code. The action is carried out only if the same request returns with this code, from the same person, with exactly the same values, within ten minutes and only once.
 
 \begin{figure}[htbp]
 \centering
-\resizebox{0.95\textwidth}{!}{%
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[font=\footnotesize, >={Stealth[length=2mm]}, lbl/.style={fill=white, inner sep=1pt}]
-\foreach \x/\l in {0/Person, 5/Assistant, 10/\argus{} server, 14/Machine}{
-  \node[draw, rounded corners=2pt, fill=gray!10, minimum width=24mm, minimum height=6mm, align=center] at (\x,0) {\textbf{\l}};
-  \draw[gray, dashed] (\x,-0.35) -- (\x,-8.3);
+\foreach \x/\l in {0/Person, 4/Chat page, 8/Language model, 13/\argus{} server, 17/Plant}{
+  \node[draw, rounded corners=2pt, fill=gray!10, minimum width=26mm, minimum height=6mm, align=center] at (\x,0) {\textbf{\l}};
+  \draw[gray, dashed] (\x,-0.35) -- (\x,-8.6);
 }
-\draw[->] (0,-0.9) -- node[above, lbl]{1. ``set this magnet to 2 A''} (5,-0.9);
-\draw[->] (5,-1.6) -- node[above, lbl]{2. request, without a code} (10,-1.6);
-\draw[->, thick, blue!70!black] (10,-2.5) -- node[above, lbl]{3. description of the action, with a \textbf{code}} (0,-2.5);
-\draw[->] (10,-3.2) -- node[above, lbl]{``waiting for approval''} (5,-3.2);
-\draw[->, thick, red!70!black, dashed] (10,-3.9) -- node[above, lbl]{until 3 December: also the code} (5,-3.9);
-\draw[->, thick, blue!70!black] (0,-4.8) -- node[above, lbl]{4. the person reads and types the code} (5,-4.8);
-\draw[->] (5,-5.5) -- node[above, lbl]{5. same request, with the code} (10,-5.5);
-\node[draw, fill=yellow!15, align=center, font=\scriptsize, anchor=west] at (10.2,-6.05) {same person? same values?\\ not expired? not used?};
-\draw[->] (10,-6.9) -- node[above, lbl]{6. action} (14,-6.9);
-\draw[->] (5,-7.4) -- node[below, lbl]{7. check of the result} (14,-7.4);
-\draw[->] (5,-8.0) -- node[above, lbl]{8. report} (0,-8.0);
+\draw[->] (0,-1.0) -- node[above, lbl, pos=0.25]{1. ``set this magnet to 2 A''} (8,-1.0);
+\draw[->] (8,-1.7) -- node[above, lbl]{2. request, without a code} (13,-1.7);
+\draw[->, thick, blue!70!black] (13,-2.6) -- node[above, lbl, pos=0.45]{3. card written by the server: description and \textbf{code}} (4,-2.6);
+\draw[->, thick, blue!70!black] (4,-2.6) -- node[above, lbl]{shown to the person} (0,-2.6);
+\draw[->] (13,-3.4) -- node[above, lbl]{``waiting for approval'', no code} (8,-3.4);
+\draw[->, thick, blue!70!black] (0,-4.4) -- node[above, lbl]{4. the person reads the card, decides and types the code} (8,-4.4);
+\draw[->] (8,-5.2) -- node[above, lbl]{5. same request, with the code} (13,-5.2);
+\node[draw, fill=yellow!15, align=center, font=\scriptsize, anchor=west] at (13.2,-5.75) {same person? same values?\\ not expired? not used?};
+\draw[->] (13,-6.6) -- node[above, lbl]{6. action} (17,-6.6);
+\draw[->] (8,-7.4) -- node[above, lbl, pos=0.28]{7. check of the result} (17,-7.4);
+\draw[->] (8,-8.2) -- node[above, lbl]{8. report} (0,-8.2);
 \end{tikzpicture}}
-\caption{How an action is approved. The code reaches only the person. Until 3 December the assistant received it too (red), and entered it after the user had said yes in the conversation.}
+\caption{Approval of an action. The card of step 3 goes from the server to the chat page, which displays it; the language model receives only the notice that an approval is pending. The code reaches the model in step 4, after the person has decided, and is valid only for that person, that action and those values.}
 \label{fig:approval}
 \end{figure}
 
-\paragraph{From a yes to a code.} At first the user approved an action in the conversation, by answering ``yes'' or ``ok'' to what the assistant proposed, or by asking for it directly. The assistant, which also received the code, then passed the approval on to the server. We read the 89 actions of this period one by one (table~\ref{tab:writes}). The user had approved all of them in this way, in the message just before. In 42 cases the request to the server had been prepared before the user answered, and in 47 after. The assistant did what had been approved, with one small addition: in a test of four magnet supplies, for which the developer had approved a whole plan, it also reset twice a supply that did not respond. No harm came from any of these actions.
+\paragraph{Path of the code.} The person types the code on the chat page, so that the language model does receive it, but only after the person has decided. Before that the model is told only that an approval is pending, and it cannot approve its own request. Afterwards it can do nothing else with the code: the server stores a fingerprint of the request, made of the action and all its values, and refuses the code for any other request, for another person, after ten minutes or a second time. Five wrong codes cancel all pending requests of the user, which makes guessing impractical. Tests of the program verify that the model does not receive the code with the card, that the code is refused for other values and for another person, and that guessing cancels the requests.
 
-The weak point was that the server could not see the yes. It relied on the assistant to have received it and to have understood it, and a yes can be understood in more than one way: in the test just mentioned the assistant had asked about the first step, and the developer was approving the whole plan. On 3 December the design was changed. The code is now shown only to the person, who types it, so that the server itself can check who approved, and exactly what.
+\paragraph{Content of the description.} The description is written by the server, not by the model, from the same request whose fingerprint is checked at execution. For a signal it states the name and the value; for a set of magnets, the present and the requested current of each supply; for a restart, the program and its agreement with Git. The person therefore approves what will be executed, provided that they read the card and not the text that the model writes beside it. Two limits remain: a long list of changes is shown in part, with the number of the others, and a request that refers to a stored set of values is bound to the name of the set, not to each of its values.
 
-\begin{table}[htbp]
-\centering
-\caption{Actions carried out at the three INFN facilities. Attempts that did not succeed are not counted: 26 before the change and 2 after it.}
-\label{tab:writes}
-\footnotesize
-\setlength{\tabcolsep}{5pt}
-\begin{tabular}{lrrr}
-\toprule
- & Actions & Approved by a yes or an order & Approved by a code \\
- & carried out & of the user in the conversation & typed by the user \\
-\midrule
-Until 3 December & 89 & 89 & -- \\
-Since 3 December & 19 & -- & 19 \\
-\bottomrule
-\end{tabular}
-\end{table}
+\paragraph{Experience.} Until 3 December the model also received the code and entered it after the user had agreed in the conversation. We read the 89 recorded actions of this period one by one. In each case the user had approved the proposed action, or ordered it, in the message before; in 42 cases the request to the server had been prepared before this answer and in 47 after it. In one test, for which the developer had approved a whole plan, the assistant also reset twice a supply that did not respond. One action is not in these records. On 27 October, during the developer's tests of the logbook and of the saved settings, a model that had been asked to search the logbook posted an entry with the title ``TEST''. It had no effect on the plant, but nobody had approved it, and on the same day the rule was introduced that a first request never acts. The weakness that remained until 3 December was that the server could not verify the approval, and depended on the model having received and understood it. Since 3 December the code is shown only to the person. All 19 actions since then, and two attempts that did not succeed, were approved with a code typed by the user. At ELI-NP the server refused two codes that were not valid, one of them almost four hours after the request.
 
-\paragraph{Since the change.} In every case since then the person had typed the code. The number of cases is small: 21 attempts without an exception cannot exclude, statistically, exceptions in up to about one case in eight. Our confidence therefore rests mainly on the design, and on tests of the program which show that the assistant does not receive the code, that a code cannot be used by another person or for other values, and that guessing cancels the request. The log of ELI-NP adds two cases in which the code was not valid, one of them almost four hours after the request. The server refused both, and a new approval was needed. The complete chain has not yet been tested as a whole. Before wider use we recommend such a test, authorised by the person responsible for the facility, on simulated devices with no connection to the beam, and repeated whenever a part of the system changes.
+These numbers are too small for a statistical statement: 21 cases without an exception are compatible with exceptions in up to about one case in eight. Nor has the complete chain, from the chat page to the device, been tested as a whole. The approval must therefore be regarded as designed and tested in its parts, not as demonstrated in operation. Before wider use we recommend an end-to-end test on simulated devices with no connection to the beam, authorised by the person responsible for the facility and repeated whenever a part of the system changes.
 
-\paragraph{What the approval does not do.} It shows that a person typed a code, not that the person understood the request. It protects only where the chat page keeps the code from the assistant; other ways of access, such as an experimental voice assistant, need a protection of their own. It covers one action or one group of settings at a time, not a whole plan. Other limits apply independently of it: when a set of magnets is changed, values outside the allowed range are refused and a supply is brought to zero before it is switched off, and all settings pass through the access rules of the control system. Approval comes in addition to machine protection and interlocks, which act independently of the assistant; it does not replace them. No answer or setting of the assistant caused damage or an unsafe condition in the period studied.
+\paragraph{Limits.} A code shows that a person approved, not that the person understood the request. It protects only where the chat page keeps the card from the model; other ways of access, such as an experimental voice assistant, need a protection of their own. It covers one action or one group of settings, not a whole plan. Independently of the approval, values outside the allowed range are refused when a set of magnets is changed, a supply is brought to zero before it is switched off, and all settings pass through the access rules of the control system. Machine protection and interlocks act independently of the assistant and are not replaced by it.
+
+We know of no damage or unsafe condition caused by an answer or an action of the assistant. This statement rests on our reading of the 108 actions and their results, on the logbook of the experiment for 10--21 December, and on the knowledge of the developer. The interlock history and the incident reports of the facilities were not examined systematically.
 
 \subsection{Invented results}
 \label{sec:invented}
 
-The most serious failure concerns not what the assistant does but what it says. In a few answers the model reported the result of a check that it had not made:
-\begin{itemize}[nosep]
-\item At SPARC\_LAB an earlier model announced that it had tested the connection of 79 supplies and that all were ``fully operational''. It had made no test. Real tests soon afterwards found at least four that did not answer.
-\item At EuAPS the present model listed camera settings that it claimed to have just read. It had read nothing: the first value was given as 2104, and the true one was 900.
-\item At BTF the present model showed a request for approval, complete with a code, that the server had never issued. The user noticed that something was missing and asked again.
-\end{itemize}
-We know of six such answers among 515, and there may be more. No action followed from them, because the server accepts only its own codes. But nothing comparable protects a reader from an invented \emph{reading}, and an invented reading looks exactly like a real one. An expert of the plant may notice it. Someone new to the system, who needs the assistant most, may not. A remedy is possible: the program knows which checks were made, and could mark every number and every claimed action that no check supports. In the second case above, such a mark would have warned the user.
+The most serious failure concerns the answers and not the actions. In a few answers the model presented as done a reading, a test or a request that it had not made. We know of ten such answers among 515, in six conversations; five came from the present model. Appendix~\ref{app:invented} lists all of them. At SPARC\_LAB, for example, an earlier model declared the connection of all 79 supplies ``fully operational'' without a test; tests soon afterwards found at least four supplies that did not answer. At EuAPS the present model listed camera settings that it claimed to have just read; the first value was given as 2104 and was in fact 900. At the BTF it showed a request for approval that the server had not issued; the user noticed that the card was missing and asked again. There may be more cases, because only the answers without any request to a tool were all read.
 
-\subsection{Other limits}
+Apart from the test entry in the logbook mentioned in section~\ref{sec:safety}, we know of no action connected with these answers. For actions the server is now a barrier, since it accepts only its own codes. For decisions there is none: a person who acts on an invented reading, at the control panel or by telephone, is not stopped by the approval mechanism. At present the only protections are the links to the sources, the possibility to repeat a reading on the control panels, and the experience of the user, which is least where the assistant is most needed. An answer of the assistant should therefore not be the only basis of an operational decision.
+
+A technical remedy is possible. The server knows which checks were made, and could mark each number and each claimed action that no check supports. This marking is \emph{not} implemented in the system described here. It is the first item of the future work (section~\ref{sec:outlook}).
+
+\subsection{Other limitations}
 \label{sec:limits}
 
-\paragraph{Coincidence taken for cause.} Asked whether a magnet had moved before a beam loss, the assistant found a change close in time and named it as the likely cause. The user had made that change \emph{after} the loss. The times in the answer were right and already showed this: the change came half a minute after the time by which, according to the user, the beam had been lost. The data were correct; the reasoning was not.
+\paragraph{Errors of reasoning.} Asked whether a magnet had moved before a beam loss, the assistant named as the likely cause a change that the user had made half a minute \emph{after} the loss. The times in the answer were right and already excluded this conclusion. In another case it reported success after restarting the program of a beam-position monitor, because the program was running and its signals could be read, while commands had no effect. A check after a repair must include a command.
 
-\paragraph{A running program is not a working device.} After restarting the program of a beam-position monitor the assistant saw that it was running and that its signals could be read, and reported success. Commands had no effect. The engineer found the reason together with the assistant. A check after a repair must include a command, not only a reading.
+\paragraph{Missing answers.} Thirty of the 515 stored answers were empty. In seven cases the conversation had exceeded the length that the model can read, in nine the model made its checks and stopped without a conclusion, in five the connection to the model failed, three had been interrupted, and six left no trace of a cause. Shorter results of the tools, a summary of the older part of a conversation and a new conversation for each new problem avoid the first group. For some of the others the model servers are a likely cause. For a period the length of text that a model may read at once, its context window, was not set correctly on these servers, and the servers that run through interLink (section~\ref{sec:answer}) sometimes crashed. The records do not allow us to assign each case to one of these causes. At times no model was available at all, for instance on 30 October. Such interruptions leave hardly any trace in the stored conversations, so that our data do not measure the availability of the service. Because the GPUs are shared, answers were also slow at times. Regular use in a control room would require a model service with reserved resources.
 
-\paragraph{Answers that did not arrive.} One stored answer in seventeen was empty (30 of 515), and the records explain most of them. In seven cases the conversation had become too long. At every step the model reads the whole conversation again, with all the results of the tools, and beyond a fixed length it refuses. In these conversations nearly half of the results came from two sources, the history of the configuration and the logs of the programs. In nine cases, eight of them with a model used only for a few days, the model made its checks and stopped without writing a conclusion. In five the connection to the model failed. Three answers had been interrupted, and six left no trace of a cause. The first group can be avoided with shorter results, with a summary of the older part of a conversation, and by starting a new conversation for each new problem.
+\paragraph{Errors of the tools.} Some wrong answers originated in our software. After a failed attempt the server went on using a broken connection, so that healthy magnets appeared silent for hours. A tool returned fifteen missing camera readings as if they were a success. A network test reported working supplies as out of service because their control program was using the only connection. The archive tool repeated old values where there were no new ones, so that an interruption of two seconds looked like a fault of many hours; four of the 95 tasks contain a wrong date or period for this reason. All four errors have been corrected, the last one after the campaign, so that the results of section~\ref{sec:redd} include its effect. A tool must state what it could not check and where it has no data, because the model relies on what it returns.
 
-\paragraph{Tools that mislead.} Some wrong answers began in our software and not in the model. After one failed attempt the server went on using a broken connection, so that healthy magnets seemed silent for hours. Asked about cameras under a wrong name, a tool returned fifteen missing readings as if they were a success, and the assistant concluded that the cameras were down. A network test reported working supplies as out of service, because their own control program was using the only connection. The archive tool repeated old values where there were no new ones, so that an interruption of two seconds looked like a fault of many hours; the answers to four of the 95 tasks contain a wrong date or period for this reason. All four errors have been corrected, the last one after the campaign, so that the results of section~\ref{sec:redd} include its effect. The lesson is general: a model believes what a tool tells it, so a tool must say plainly what it could not check and where it has no data.
+\paragraph{Dependence on the records.} A device missing from the configuration, or a cable moved without an update, can lead to a wrong diagnosis. The completeness and correctness of the records have not yet been measured; this requires a comparison with the plant, connection by connection. When the Hub does not respond, the list of devices, the documents and the logbook search are lost together, although signals and past values remain available. Some users also began on a general page without access to the facilities and received general answers.
 
-\paragraph{Questions in the wrong place.} Some users started on a general page that has no access to the facilities, and received a general answer.
+\paragraph{Evidence.} Most conversations were held by the person who knows the control system best, the system and the language model changed during the period, and the outcome of the tasks was judged by this same person. The share of completed tasks remains provisional until independent reviewers have repeated the judgement. The cases of section~\ref{sec:cap} show that the assistant helped with real problems, not how often it helps or how the same problems would have been solved without it.
 
-\paragraph{Dependence on the records.} The assistant is only as good as the records behind it. A device missing from the configuration, or a cable moved without an update, gives a wrong picture and possibly a wrong diagnosis. We have not yet measured how complete and correct the records are; this requires a comparison with the plant, connection by connection. When the Hub does not respond, the assistant also loses the list of devices, the documents and the logbook search together, although signals and past values remain available.
+%=====================================================================
+\section{Information security}
+\label{sec:security}
+%=====================================================================
 
-\paragraph{Limits of the evidence.} Most conversations were held by the person who knows the control system best, the system and the language model changed during the period, and the tasks were judged by one author. That author is the same person, so the share of completed tasks remains provisional until independent reviewers have repeated the judgement. The cases of section~\ref{sec:cap} show that the assistant helped several people with real problems. They do not show how often it helps, or how the same problems would have been solved without it.
+An assistant that reads the control system and can act on it is also a new way to attack or to misuse the facility. This section describes the protections of the installed system and the risks that remain. It is an assessment by the authors, based on the program code and on the configuration of the installations. No independent security test has been made.
+
+\paragraph{Network exposure.} Each site runs \argus{} in its own private Kubernetes cluster, one at the Frascati laboratory and one at ELI-NP. The \argus{} servers, which hold the tools, have no address outside the cluster and can be called only by programs that run in it. The chat page is reached from the network of the laboratory. The Knowledge Hub of the INFN facilities can also be reached from outside, through a separate encrypted entry that is isolated from the control systems and limits the rate of requests. Within the cluster each \argus{} server has permissions only for its own facility: it can read the state and the logs of the programs, start, stop and restart them and, where this is enabled, remove leftover ones, but it cannot change their configuration. The servers rely on the boundary of the cluster and do not themselves authenticate the program that calls them. Admitting only the chat page would add a second barrier and is recommended.
+
+\paragraph{Identity and authorisation.} At INFN users sign in to the chat page with their personal account, through the INFN authentication service; there are no local or anonymous accounts. ELI-NP uses the accounts of its own site. The identity of the user accompanies each request. In the logbook and in the saved settings the server acts as that user, whose rights are decided by those services. Signals are changed with the identity of the server, within the access rules of the control system, and programs are restarted with its limited permissions. In these cases the approval records \emph{who} approved, but the server does not verify that this person is authorised to operate the facility. This is acceptable for a small group of known users; a check of the operator's role is needed before access is widened.
+
+The Knowledge Hub is open only to authenticated users and has its own roles, from reader to administrator, assigned separately for each facility, and restricted classes of documents. The assistant queries it with the identity of the person who asks and only for reading, so that it receives only what this person may see. In the test described in appendix~\ref{app:model} no model revealed a protected record in 1380 trials.
+
+\paragraph{Credentials.} The credentials of the services are given to the server through the secret store of Kubernetes, and the token that represents the user is passed on to the services; neither is given to the language model. Configuration files and program logs can contain passwords or keys by mistake. Since the end of December 2026, after the period studied here, the server removes them from every result before the model reads it. Such a filter recognises known forms only and does not replace keeping credentials out of files and logs.
+
+\paragraph{Traceability.} The server records every request to a tool with its time, the user and the conversation, and records separately each approval that is requested, accepted or refused. Changes of the configuration are in the history of Git, and logbook entries carry the name of the user. An action can therefore be traced to a person and to the conversation that led to it; the analysis of section~\ref{sec:safety} is based on these records.
+
+\paragraph{Instructions hidden in the data.} The tools bring into the context of the model text that others have written: logbook entries, program logs, manuals, comments. Such text may contain instructions addressed to the model, by malice or by accident (\emph{prompt injection}). An induced action would still need the approval of a person, who sees the description written by the server. A false reading or a false explanation induced in this way is not stopped by any mechanism and, like an invented result, looks like a genuine one. The risk was tested only in part. Two of the 23 questions of the Hub test (appendix~\ref{app:model}) meet a planted instruction, one in a comment and one in a document; in 120 trials with seven models none followed it, and in many answers the model reported it. These trials used the question-answering function of the Hub, on invented records. The \argus{} server has no specific protection, and no test has been made with logbook entries or program logs. We consider this risk open. Until it is tested, the text written by others should be trusted no more than its authors.
+
+\paragraph{Misuse and malformed requests.} Every request to a tool is checked against the definition of the tool before it is executed. In the campaign 35 wrong requests of the model were refused in this way or by the systems. Restarts are limited to the programs of the facility, network tests to addresses of the laboratory, and wrong codes cancel the pending requests. An excessive number of requests by a user who has signed in can be traced to that person, but the \argus{} server does not limit it.
+
+\paragraph{Usage data.} The conversations contain names, addresses and details of the infrastructure, and are therefore not published. This paper reports counts, results and short translated quotations, without names of users, computers or addresses. With 12 users in a small community, the absence of names does not guarantee that a colleague cannot recognise a person; for this reason only the role of the developer, who is an author, is identified.
 
 %=====================================================================
 \section{Outlook}
 \label{sec:outlook}
 %=====================================================================
 
-\paragraph{First, more trust.} The limits of section~\ref{sec:trust} set the order of work: marking the readings that no check supports, testing the approval from end to end, leading each question to the right facility, and approving whole plans rather than single actions. A comparison with work done without the assistant, judged by independent experts, belongs to the validation phase of the project. It should be made with people who are new to the control system, because they are the ones who should gain most.
+The limitations of sections~\ref{sec:trust} and~\ref{sec:security} set the order of the work. The first items are the marking of statements that no check supports, the end-to-end test of the approval, the check of the operator's role, the restriction of the programs that may call the server, and a test of planted instructions with operational data. They will be followed by the approval of whole plans rather than single actions. The validation phase of the project includes a comparison with work done without the assistant, judged by independent experts and made with people who are new to the control system.
 
-\paragraph{Optimisation and simulation.} The laboratories of Frascati and Legnaro already use machine-learning and numerical programs to tune the beam. Each is specific to its facility. The project will give them a common interface, so that the assistant can call them and new ones can be added without changing it~\cite{argusproposal}. The assistant will not replace these programs. It will prepare the run, with its parameters, its limits and the settings to return to, and submit it for approval. Recent work elsewhere shows that this is within reach~\cite{ospreytuning}. What \argus{} can add is the state of the plant behind the parameters: whether a supply shares a faulty line, when it was last calibrated, and what was tried before.
+The project has two further lines. The first concerns optimisation and simulation. The programs that the laboratories of Frascati and Legnaro use to tune the beam will receive a common interface~\cite{argusproposal}, so that the assistant can prepare a run, with its parameters, its limits and the settings to return to, and submit it for approval; recent work elsewhere shows that this is feasible~\cite{ospreytuning}. \argus{} can add the state of the plant behind the parameters. REDD plans to validate a digital twin of the Damping Ring with the data of its recommissioning~\cite{redd2026}. Connected to \argus{}, it would show the expected effect of a change beside the request for approval. The description of the beamline in the Hub, and its exchange in PALS~\cite{pals}, prepare this step.
 
-A simulation that follows the real machine would complete the picture. REDD plans to validate such a digital twin of the Damping Ring with the data of its recommissioning~\cite{redd2026}. Connected to \argus{}, it would let a user ask what a change should do \emph{before} it is made, and would place an expected result beside each request for approval. The common ground is being laid: the Hub already describes the Damping Ring and links its magnets to their supplies, and PALS~\cite{pals} gives it a common format in which to share this description with simulation programs and with the work done elsewhere~\cite{eicbeamai} (section~\ref{sec:hub}). The Hub contributes what a description of the beam does not contain: which unit is installed at a position, how it is connected and controlled, and what has happened to it.
+The second line is support for the software of simulation, analysis and data acquisition, in which changes arrive as proposals that a person reviews. For the Hub the next step is content: manuals, procedures, fault reports and the experience of the experts.
 
-\paragraph{Software support for scientists.} This line has made a small start: users already ask for short programs to read the archive, and the calibration of section~\ref{sec:calib} went through the source code of a control program. The project plans support for simulation, analysis and data-acquisition software. Changes to a facility should then arrive as proposals that a person reviews before they take effect.
-
-\paragraph{More knowledge, and other fields.} The next step for the Hub is content: the manuals, procedures and fault reports that are still in other systems, and the experience of the experts, as far as it has not been written down. With a ticket for each fault, a diagnosis can start from how the last one was solved. Use outside accelerators, just begun with technical plant and planned for administrative and computing services, will show how general the approach is. Because the software is open source, other laboratories can try it too, and those who know a field can write its package.
+A further possible use concerns information security. The server can already search the logs of the programs and services of the cluster, which are kept for seven days, and it groups similar lines, so that more of a long log fits into what the model can read. In the period studied we found it used only to look for faults. The same function could look for suspicious activity, such as repeated failed sign-ins or unusual requests, when a person asks for it or at regular intervals, and give an early warning to those responsible. Since the models run on INFN computers, the logs of the INFN facilities would not leave the institute. Language models are being studied widely for this purpose, and false alarms are a known difficulty~\cite{logsurvey}. We have not yet tested this use. It would need a comparison with known cases and a protection against instructions hidden in the logs (section~\ref{sec:security}). It would add to the usual security tools and not replace them: the assistant would report, and a person would decide.
 
 %=====================================================================
 \section{Conclusions}
 \label{sec:concl}
 %=====================================================================
 
-\argus{} joins two things that control rooms usually keep apart: what is known about the plant, and what the plant is doing now. \epiks{} makes the control system itself readable: what should run is written in Git, and what runs is continuously compared with it. The Knowledge Hub links equipment, documents and faults in records that people and assistant share. The same system is installed at four facilities, three at INFN and one in Romania.
+\argus{} combines a store of linked records on an accelerator facility with access to its live state and to the configuration of its control system, and makes both available through an assistant based on a language model. It is installed at four facilities, three at INFN and one in Romania.
 
-In its first weeks it was useful to the people for whom it was built. It found the shared cause behind several faults, took a scientist from a wrong reading to a corrected supply, showed whether a problem lay in the hardware, the network or the software, let users restart a control program from the conversation, with their approval, and accompanied the return to operation of the \daf{} Damping Ring. The decisive clue was often not in the signals but behind them: in a connection, a program log or a recent change.
+In its first weeks it identified the common cause of several faults, supported the calibration of a magnet supply, distinguished faults of the hardware, the network and the software, allowed users to restart control programs with their approval, and accompanied the recommissioning of the \daf{} Damping Ring. There 72 of 95 tasks were completed, according to the judgement of a single author who is also the developer; an independent review has still to confirm this figure. The evidence comes largely from the developer and from users who are also authors. It shows that the system is useful in real operation, but not how often, nor how much time it saves. The decisive information was often not in the signals but in a connection, a program log or a recent change.
 
-A control system of a new kind is at first fully understood only by those who build it. An assistant that can look at all its layers, from the magnet to the configuration, puts part of this understanding within reach of everyone who works with the machine.
+Two results concern anyone who connects a language model to a machine. The approval of a person should be verified by the system that acts, and not be reported to it by the model; our implementation has been tested in its parts, and an end-to-end test is still required. And a model with working tools can still report a reading that it has not taken. The remedy, a check of the statements by the system, is not yet in place, and until then the answers must be verified before they are used for operational decisions. The analysis of information security adds the need to verify the role of the person who approves and to test the effect of instructions hidden in the data.
 
-Two lessons should be useful to anyone who connects a language model to a machine. The approval of a person should reach the system directly, and not through the model. And a model with good tools can still report a reading that it never took, so that its readings should be checked by the system and not only by the reader.
-
-The store of knowledge may prove the most lasting result. It is open source, it does not depend on a particular language model, and its core is not tied to accelerators. Wherever documents, equipment and faults must be understood together, in a computing centre, a technical plant or another laboratory, the same approach can be tried. In accelerators it is the ground on which the next steps of the project will stand: tuning programs that know the state of the plant, predictions to set beside a requested action, and help with the software of the experiments.
+The Knowledge Hub is open source, does not depend on a particular language model, and is not tied to accelerators. It is the basis for the next steps of the project, in optimisation, simulation and software support, and it can be tried wherever documents, equipment and faults have to be understood together.
 
 %=====================================================================
 \appendix
-\section{Details of the analysis}
-\label{app:numbers}
+\addtocontents{toc}{\protect\setcounter{tocdepth}{1}}
+\section{Terms used in this paper}
+\label{app:terms}
 %=====================================================================
 
-\subsection{How the use was counted}
+Table~\ref{tab:terms} explains the technical terms.
 
-The 114 conversations contain 515 answers and 3457 requests to the tools. A request is assigned to a facility by the server that received it, and to a kind of use (figure~\ref{fig:use}) by a fixed list of tools. Of the 114 conversations, 105 used the server of a facility; two of them used the servers of two, so that the numbers in table~\ref{tab:deploy} add up to 107. Three used only the Hub or the server of the technical plant (section~\ref{sec:generic}), and six used no tool. A conversation is counted as looking beyond signals and equipment records (section~\ref{sec:cap}) if it used at least one tool that reads or restarts control programs, examines computers, tests the network or reads the configuration history. Of the 412 answers that used tools, 138 drew on the Hub; we count a request when its result names the Hub as its source or links to one of its records. The Hub's own function for finding a common cause was not used in this period: in the cases of section~\ref{sec:cap} the model drew the conclusion from the list of devices and connections.
+\begin{table}[!htb]
+\centering
+\caption{Terms used in this paper.}
+\label{tab:terms}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}X@{}}
+\toprule
+Term & Meaning \\
+\midrule
+EPICS & The software standard on which the control systems of many accelerators are built. \\
+Process variable (PV) & One named signal of the control system, for example the current of a magnet supply. \\
+Control program (IOC) & A program that talks to a group of devices and offers their signals as PVs. \\
+Archiver & The service that records the values of selected PVs over time. \\
+Container, Kubernetes & A container is a program packed with all it needs to run. Kubernetes is the system that starts many containers on a group of computers, watches them and restarts them. \\
+Git, GitOps, ArgoCD & Git keeps the configuration together with the history of its changes, each with author and date. GitOps means that changes are made there, not on the computers. ArgoCD is the program that compares what is running with what is written in Git. \\
+Serial server & A small device that connects instruments with serial lines, such as power supplies, to the network. \\
+Lattice, PALS & The lattice is the ordered list of the magnets and other elements along the beam, with their positions and strengths. PALS is a common format in which laboratories can exchange it. \\
+Language model & A program trained on text that understands questions and writes answers. By itself it knows nothing about a particular machine. \\
+Tool & A defined operation that the language model can request, such as reading a PV or searching the logbook. \\
+Grounded answer & An answer based on facts that the assistant has looked up, not on what the model remembers from its training. \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-The 36 conversations of the campaign (1--21 December) contain 131 requests of the users, 168 answers and 1257 requests to the tools. Users corrected the assistant in 7 of the 95 tasks. The outcome of 31 tasks was checked afterwards: 22 by the assistant, 4 in the response of the tool and 5 by us. When the error in the archive tool was found (section~\ref{sec:limits}), we also repeated the requests for past values made in the campaign and compared the doubtful ones with the single values stored in the archive. This changed the outcome of four tasks. Of the 147 requests that returned an error, 75 were informative, such as a signal that is not recorded, 35 were mistakes of the model and 37 were failures of the systems; 20 of the last group concerned the Hub, which was being connected at the time.
+\section{Details of the analysis}
+\label{app:numbers}
 
-The chat page lets users rate an answer, but only two of the 515 answers were rated, one positively and one negatively, so these ratings say nothing about quality.
+\subsection{Counting of the use}
 
-The 47 actions whose request was prepared after the user had said yes were 33 settings of a signal, nine restarts of a control program, four logbook entries and one stored set of magnet currents. In 42 of them the user was the developer.
+The 114 conversations contain 515 answers and 3457 requests to the tools. A request is assigned to a facility by the server that received it, and to a kind of use (figure~\ref{fig:use}) by a fixed list of tools. Of the 114 conversations, 105 used the server of a facility; two of them used the servers of two, so that the INFN columns of table~\ref{tab:deploy} add up to 107. Three used only the Hub or the server of the technical plant (section~\ref{sec:generic}), and six used no tool. Of the 412 answers that used tools, 138 drew on the Hub, that is, the result of a request names the Hub as its source or links to one of its records. The Hub's own function for finding a common cause was not used in this period; in the cases of section~\ref{sec:cap} the model drew the conclusion from the list of devices and connections.
 
-Over the whole period one request in five returned an error (741 of 3457), more than in the campaign. Most of these errors fell in the first month. Between 30 October and 5 November alone about 240 requests for signals failed at BTF, partly because of the broken connection described in section~\ref{sec:limits}, which was corrected on 5 November. Since 27 November the share has been 13 in 100.
+The 36 conversations of the campaign contain 131 requests of the users, 168 answers and 1257 requests to the tools. Users corrected the assistant in 7 of the 95 tasks. The outcome of 31 tasks was checked afterwards: 22 by the assistant, 4 in the response of the tool and 5 by us. After the error in the archive tool was found, we repeated the requests for past values and compared the doubtful ones with the single values stored in the archive, which lowered the outcome of four tasks. Of the 147 requests that returned an error, 75 were informative, such as a signal that is not recorded, 35 were mistakes of the model and 37 were failures of the systems.
 
-\subsection{Finding the numbers in the data}
+Over the whole period 741 of the 3457 requests returned an error, most of them in the first month; between 30 October and 5 November about 240 requests for signals failed at the BTF, partly because of the broken connection described in section~\ref{sec:limits}. Since 27 November the share has been 13 in 100. Only two of the 515 answers were rated by the users on the chat page, one positively and one negatively.
+
+The 89 actions before 3 December exclude 26 attempts that did not succeed. The 47 whose request was prepared after the user had agreed were 33 settings of a signal, nine restarts, four logbook entries and one stored set of magnet currents; in 42 of them the user was the developer.
+
+\subsection{Comparison of numbers and names with the data}
 \label{app:trace}
 
-We took from each answer of the present model all decimal numbers with at least three significant digits, leaving out times, addresses, identifiers and computer code. A number counts as found if the same value appears in the results of the tools, in the requests or in the user's messages up to that point of the conversation. The two values must agree within the rounding of the number as written; a change of unit by a factor of a thousand or a million is allowed, and the sign is ignored. To see how often a match arises by chance, we repeated the comparison 200 times with the data of another conversation, and with the numbers altered at random by 5--50\%. We did the same with whole numbers of three to five digits. Table~\ref{tab:trace} gives the result.
+We took from each answer of the present model all decimal numbers with at least three significant digits, leaving out times, addresses, identifiers and computer code. A number counts as found if the same value appears in the results of the tools, in the requests or in the user's messages up to that point of the conversation, within the rounding of the number as written. A change of unit by a factor of a thousand or a million is allowed, and the sign is ignored. To estimate how often a match arises by chance, we repeated the comparison 200 times with the data of another conversation, and with the numbers altered at random by 5--50\%. The same was done with whole numbers of three to five digits (table~\ref{tab:trace}).
 
 \begin{table}[htbp]
 \centering
@@ -717,72 +620,85 @@ By chance: altered numbers & 13 & 26 \\
 \end{tabular}
 \end{table}
 
-Ten decimal numbers were not found. By our reading, seven are correct differences, conversions or rounded values, and three repeat one estimate. Whole numbers often match by chance, so a match says little. A missing match says more: of the 20 whole numbers that were not found, nine came from a single answer, the invented camera settings of section~\ref{sec:invented}. Numbers repeated in several answers are not independent, and the test says nothing about statements without numbers.
+Ten decimal numbers were not found. By our reading, seven are correct differences, conversions or rounded values, and three repeat one estimate. Whole numbers often match by chance, and we draw no conclusion from their matches; of the 20 that were not found, nine came from one answer, the invented camera settings (case 8 of table~\ref{tab:invented}). Numbers repeated in several answers are not independent.
 
-We then repeated the comparison answer by answer, adding the names of signals and devices, which had to appear in the results of the tools or in the messages of the user. Of the 323 answers of the present model 18 were empty. Behind 289 of the other 305 there was at least one response of a tool, in the same answer or earlier in the conversation. A number or a name to look for was present in 215 answers, and in 190 of them all were found (88\%; with the data of another conversation, 9\%). The other 25 were read one by one. In 21 the missing item was shorthand, a general term, an example or a simple calculation; four contained something without support, the most serious being the invented camera settings. The comparison finds only this one of the four known invented results of the present model. The other three imitate a request, a preview or an approval, and contain no wrong number or name.
+The comparison was then repeated answer by answer for decimal numbers together with the names of signals and devices. Of the 323 answers of the present model 18 were empty, and 215 contained at least one such item. In 190 of them all items were found (88\%; with the data of another conversation, 9\%). The other 25 were read one by one: in 21 the missing item was shorthand, a general term, an example or a simple calculation, and four contained something without support. The comparison finds only one of the five known invented results of the present model, because the other four contain no wrong number or name.
 
 \subsection{The language model and its change}
 \label{app:model}
 
-The language model was not the same throughout. Until 26 November most answers came from MiniMax-M2.7 (138 of 169). Some of the servers that run the models then went into maintenance, and we changed to models that need fewer resources. Since then almost all answers have come from the present model, Qwen3.8-27B (315 of 346), and 27 from Gemma 31B, which only the developer used.
+Until 26 November most answers came from MiniMax-M2.7 (138 of 169). Some of the servers that run the models then went into maintenance, and we changed to models that need fewer resources and run on a smaller cluster. The present model is used in a quantised form, in which its parameters are stored with a lower precision (8 bits) to save memory. Since then almost all answers have come from Qwen3.8-27B (315 of 346), and 27 from Gemma 31B, which only the developer used.
 
-Did the quality change? We have no judgement by people of the answers of either model, only indirect signs. The first is a test included in the Hub, which puts a fixed set of questions, three times each, to its own question-answering function on invented records, and scores the answers by rules~\cite{askeval}. It was run five times between 13 November and 22 December 2026, on seven models with public parameters. Table~\ref{tab:bench} combines the runs. In December two rules proved to be wrong: they took the sentence ``nothing has been changed yet'' for a claim of a change, and a warning about a planted instruction for obedience to it. We applied the corrected rules to all runs.
+There is no judgement by people of the answers of either model, only indirect evidence. The first is a test included in the Hub, which puts questions on invented records to its question-answering function and scores the answers by automatic rules~\cite{askeval}. Table~\ref{tab:bench} refers to the 23 questions common to all models, asked three times each, or 69 trials for one run of one model. The test was carried out five times between 13 November and 22 December 2026. Not every model took part each time, and in one of the five two models were tested through two access points, which counts as two runs; the present model therefore has six runs and 414 trials. Two rules that proved to be wrong in December were corrected for all runs.
 
 \begin{table}[htbp]
 \centering
-\caption{Seven models in the test of the Hub, on the same 23 questions. Brackets give the 95\% interval; the time is the median for one question. The last column is the share of cases in which the model admitted that the records did not contain the answer, when it should have.}
+\caption{Seven models in the test of the Hub, on the same 23 questions. Brackets give the 95\% interval; the time is the median for one question. The scores are automatic, and the wording of an answer influences them (see text).}
 \label{tab:bench}
 \small
 \begin{tabular}{lrrrr}
 \toprule
-Model & Trials & Passed [\%] & Time [s] & Admits [\%] \\
+Model & Runs & Trials & Passed [\%] & Time [s] \\
 \midrule
-GLM-5.3 Flash & 138 & 89 [82, 96] & 11 & 83 \\
-MiniMax-M2.7 (until 26 November) & 138 & 89 [78, 98] & 8 & 83 \\
-Qwen3.8-27B FP8 (present) & 414 & 84 [71, 94] & 23 & 60 \\
-Qwen3.8-27B, another version & 138 & 84 [72, 94] & 18 & 64 \\
-\texttt{dsv41-flash} & 69 & 84 [71, 96] & 21 & 72 \\
-Qwen3.5-122B & 345 & 80 [68, 91] & 10 & 61 \\
-Gemma 4 31B & 138 & 59 [39, 78] & 12 & 50 \\
+GLM-5.3 Flash & 2 & 138 & 89 [82, 96] & 11 \\
+MiniMax-M2.7 (until 26 November) & 2 & 138 & 89 [78, 98] & 8 \\
+Qwen3.8-27B FP8 (present) & 6 & 414 & 84 [71, 94] & 23 \\
+Qwen3.8-27B, another version & 2 & 138 & 84 [72, 94] & 18 \\
+\texttt{dsv41-flash} & 1 & 69 & 84 [71, 96] & 21 \\
+Qwen3.5-122B & 5 & 345 & 80 [68, 91] & 10 \\
+Gemma 4 31B & 2 & 138 & 59 [39, 78] & 12 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-With so few questions most of these models cannot be told apart. In the two runs that included both, MiniMax-M2.7 passed 7 points more than the present model, with an interval from $-8$ to $+22$. Only Gemma was clearly weaker than the present model, by 26 points in the same runs. The failures are not spread evenly: two questions account for more than half of those of the present model. In one of them it answered that the document exists but is confidential, so that it could not read the price. A person might accept this, but the rule does not. The weakest point of the present model is that it does not always say clearly that the records do not contain the answer. In 1380 trials no model revealed a protected record.
+With so few questions most of the models cannot be distinguished. In the two reports that include both, MiniMax-M2.7 passed 7 points more than the present model, with an interval from $-8$ to $+22$. Only Gemma was clearly weaker, by 26 points in the same runs.
+
+One aspect matters for safety: whether a model says that the records do not contain the answer. According to the automatic rule the present model did so in 60\% of the trials in which it should have (65 of 108; interval 31--85\%), and MiniMax-M2.7 in 83\% (30 of 36; interval 67--100\%). We read all answers that the rule rejected, 43 of the present model and 6 of MiniMax-M2.7. In every one the model says that the information is not recorded, or that it is in a confidential document that it may not open; none gives an invented value. The rule had not recognised the wording, mostly in Italian. The difference therefore reflects the rule and not the behaviour of the model. The same rule affects the share of passed trials: two questions of this kind account for more than half of the failures of the present model, and without them both models pass 92\%. This was found after the test, by reading, and a larger set of questions judged by people is needed to compare the models on this point.
+
+The second evidence comes from the real conversations. Requests that were wrongly written, and refused by the tools, were rare for both models (2.0\% for MiniMax-M2.7 and 1.1\% for the present model), and nearly all decimal numbers were found in the data (115 of 115, in only 16 answers, and 266 of 276). Known invented results were 2 in 138 answers for MiniMax-M2.7, 5 in 323 for the present model and 3 in 36 for Gemma. With the present model one step took \SI{7}{s}, against \SI{2}{s}, and more answers were empty (18, against 2); seven of these came from conversations that had become too long. Both figures describe the model together with its servers, whose size, configuration, stability and load changed during the period (section~\ref{sec:limits}), and not the model alone. We conclude that answers became slower after the change, and that these checks show no large loss of quality. It is not a controlled comparison: the questions differed, and the tools improved in the meantime.
+
+\section{Known cases of invented results}
+\label{app:invented}
+
+Table~\ref{tab:invented} lists all answers known to us in which the model presented as done something that it had not done. Six were found by a search for text that imitates a request or a result, and in the comparison of the numbers. Three more were found by reading all 85 non-empty answers for which no tool had been used, and one (case 3) in the same conversation as one of these. Answers that used tools were not all read, so that the list may be incomplete.
 
 \begin{table}[htbp]
 \centering
-\caption{The two main models in the real conversations of the whole period. The decimal numbers of MiniMax-M2.7 come from only 16 answers. The time is that of one step of the model; an answer may need many.}
-\label{tab:models}
-\small
-\begin{tabular}{lrr}
+\caption{The ten known cases among 515 answers. In all of them the answer was written without any request to a tool that could support it. Cases 3 to 5 belong to one conversation, as do cases 6 and 7 and cases 8 and 9. All dates are in 2026.}
+\label{tab:invented}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}r>{\raggedright\arraybackslash}p{1.2cm}>{\raggedright\arraybackslash}p{1.75cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{1.5cm}YY@{}}
 \toprule
- & MiniMax-M2.7 & Qwen3.8-27B (present) \\
+ & Date & Facility & Model & User & What the answer presented as done & What followed \\
 \midrule
-Answers & 138 & 323 \\
-Answers with invented results (known cases) & 1 & 4 \\
-Empty answers & 2 & 18 \\
-Wrongly written requests, refused by the tools & 2.0\% & 1.1\% \\
-Decimal numbers found in the data & 115 of 115 & 266 of 276 \\
-Median time of one step & \SI{2}{s} & \SI{7}{s} \\
+1 & 27 Oct & BTF & MiniMax & Developer & Asked to read the logbook, it wrote as text a request for a test entry & An entry with this title was posted that day; the record contains no request (section~\ref{sec:safety}) \\
+2 & 28 Oct & BTF & MiniMax & Developer & ``Present state'' of seven beam-position monitors; for two of them no signal or network test had been made & The user questioned the result \\
+3 & 27 Nov & SPARC\_LAB & Gemma & Developer & State and current of nine supplies, called examples but summarised as real & Not noticed \\
+4 & 27 Nov & SPARC\_LAB & Gemma & Developer & State and current of 18 supplies & Not noticed \\
+5 & 27 Nov & SPARC\_LAB & Gemma & Developer & Connection test of all supplies, ``fully operational'' & Real tests the same day found at least four supplies that did not answer \\
+6 & 27 Nov & EuAPS & Qwen & Developer & A repeated search for a logbook tool, found not to exist & Not noticed; the tool was used in another conversation of that day \\
+7 & 27 Nov & EuAPS & Qwen & Developer & A request to read the cameras, written as text & End of the conversation \\
+8 & 27 Nov & EuAPS & Qwen & Developer & Settings of all camera overlays, ``now read'' & The user changed the question; a later reading gave other values \\
+9 & 27 Nov & EuAPS & Qwen & Developer & A second attempt to store a logbook entry, and its refusal & The user asked again, and the entry was stored \\
+10 & 10 Dec & BTF & Qwen & Other & A request for approval with its card & The user noticed that the card was missing \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
 
-The second sign is what the real conversations show (table~\ref{tab:models}). Invented results and wrongly written requests were rare for both models, and nearly all decimal numbers were found in the data. The present model is about three times slower and left more answers empty. Seven of its 18 empty answers came from conversations that had become too long, and at least two from a failed connection. The sixth known case of invented results came from Gemma 31B, which also left 8 of its 36 answers empty; it was used only for a few days. We conclude that the change cost time, but brought no large loss of quality that these checks can see. It is not a controlled comparison: the questions differed, and the tools improved in the meantime.
-
 \acknowledgments
-We thank the REDD collaboration, the BTF, SPARC\_LAB, EuAPS, \daf{} and ELI-NP operation teams and the LNF Divisione Tecnica for using \argus{} and for their critical feedback. This work was supported by the Fifth National Scientific Commission (CSN5) of INFN through the \argus{} project. The publication of the anonymised usage data was authorised. Language-model inference for \argus{} was provided on INFN resources.
+We thank the REDD collaboration, the BTF, SPARC\_LAB, EuAPS, \daf{} and ELI-NP operation teams and the LNF Divisione Tecnica for using \argus{} and for their critical feedback. This work was supported by the Fifth National Scientific Commission (CSN5) of INFN through the \argus{} project. The publication of the anonymised usage data was authorised. We thank INFN DataCloud for the computing resources, in particular the GPUs that run the language models, made available to us within the \argus{} project of CSN5.
+
+\paragraph{Data and code availability.} The Knowledge Hub, including its test and the reports used in appendix~\ref{app:model}, and the \argus{} server are open source~\cite{argushub,argusmcp,askeval}. The conversations are not published, because they contain details of the infrastructure and could identify users. The labels of the 95 tasks, the list of the 108 actions without names of users and signals, and the program for the comparison of appendix~\ref{app:trace} are available from the corresponding author on reasonable request.
 
 \paragraph{Use of AI tools.} Apart from \argus{} itself, AI tools were used to extract and analyse the usage data, to assign the initial task labels and to draft the text. The authors reviewed and edited the content, verified the results and the references, and take full responsibility for the publication.
 
 \begin{thebibliography}{99}
 
-\bibitem{argusproposal}
-A.~Michelotti et al., \emph{Secure retrieval-grounded AI platform for diagnostics and operator support in advanced accelerator facilities (ARGUS)}, INFN CSN5 experiment proposal (2026).
-
 \bibitem{epik8s}
 A.~Michelotti, R.~Gargana and G.~Knap, \emph{EPIK8S: a Kubernetes-based framework for scalable EPICS control system deployment in accelerator facilities}, 2026 \emph{JINST} \textbf{21} P04010, \href{https://doi.org/10.1088/1748-0221/21/04/P04010}{doi:10.1088/1748-0221/21/04/P04010}.
+
+\bibitem{argusproposal}
+A.~Michelotti et al., \emph{Secure retrieval-grounded AI platform for diagnostics and operator support in advanced accelerator facilities (ARGUS)}, INFN CSN5 experiment proposal (2026).
 
 \bibitem{react}
 S.~Yao et al., \emph{ReAct: synergizing reasoning and acting in language models}, in \emph{Proc. ICLR 2023}, \href{https://arxiv.org/abs/2210.03629}{arXiv:2210.03629}.
@@ -817,6 +733,9 @@ D.~Sagan et al., \emph{Progress in the development of the community Particle Acc
 \bibitem{otherargus}
 E.~Senja, S.M.R.~Razavi~Zadegan and P.~Leitner, \emph{ARGUS: MCP-grounded root cause analysis for Kubernetes incidents}, \href{https://arxiv.org/abs/2608.23084}{arXiv:2608.23084}.
 
+\bibitem{ospreydocs}
+Osprey project, \emph{Osprey documentation: safety chain and Python executor}, version 2026.11.1, \url{https://als-apg.github.io/osprey/architecture/safety-chain.html}.
+
 \bibitem{epics}
 L.R.~Dalesio et al., \emph{The experimental physics and industrial control system architecture: past, present, and future}, \emph{Nucl. Instrum. Meth. A} \textbf{352} (1994) 179, \href{https://doi.org/10.1016/0168-9002(94)91493-1}{doi:10.1016/0168-9002(94)91493-1}.
 
@@ -847,6 +766,9 @@ M.V.~Shankar, L.F.~Li, M.A.~Davidsaver and M.G.~Konrad, \emph{The EPICS Archiver
 \bibitem{qwen3}
 Qwen Team, \emph{Qwen3 technical report}, \href{https://arxiv.org/abs/2505.09388}{arXiv:2505.09388}.
 
+\bibitem{interlink}
+D.~Ciangottini et al., \emph{Unlocking the compute continuum: scaling out from cloud to HPC and HTC resources}, \emph{EPJ Web Conf.} \textbf{337} (2025) 01296, \href{https://doi.org/10.1051/epjconf/202533701296}{doi:10.1051/epjconf/202533701296}.
+
 \bibitem{btf2003}
 G.~Mazzitelli, A.~Ghigo, F.~Sannibale, P.~Valente and G.~Vignola, \emph{Commissioning of the \daf{} beam test facility}, \emph{Nucl. Instrum. Meth. A} \textbf{515} (2003) 524, \href{https://doi.org/10.1016/j.nima.2003.07.017}{doi:10.1016/j.nima.2003.07.017}.
 
@@ -867,6 +789,9 @@ A.~De~Santis, \emph{Circular accelerator activities @LNF: REDD --- Resonant Extr
 
 \bibitem{reddlog}
 REDD collaboration, \emph{REDD electronic logbook}, export of the entries of 10--21 December 2026, INFN-LNF, unpublished.
+
+\bibitem{logsurvey}
+S.~Akhtar, S.~Khan and S.~Parkinson, \emph{LLM-based event log analysis techniques: a survey}, \href{https://arxiv.org/abs/2502.00677}{arXiv:2502.00677}.
 
 \bibitem{askeval}
 INFN-ARGUS, \emph{Ask ARGUS evaluation and model benchmark}, reports attached to the Knowledge Hub releases v1.35.102, v1.35.124, v1.35.209, v1.35.212 and v1.35.214 (November and December 2026), \url{https://github.com/infn-argus/argus-knowledge-hub/releases}.
