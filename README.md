@@ -1,6 +1,6 @@
 # ARGUS paper for JINST
 
-**ARGUS: an open-source knowledge hub and AI assistant for accelerator facilities, and first operational experience**
+**ARGUS, an open-source knowledge hub and AI assistant for accelerator facilities: architecture and first operational experience**
 
 Draft, not yet submitted and not yet approved by all authors.
 
@@ -11,7 +11,7 @@ Draft, not yet submitted and not yet approved by all authors.
 | `jinstpub.sty` | the JINST style |
 
 ## What we ask each co-author
-1. Check your name and affiliation on the first page.
+1. Check your full name and your affiliation on the first page.
 2. Read the paper, in particular the parts on your facility or your work.
 3. Open an issue with your comments (section and sentence), or propose the change in a pull request.
 4. Tell the corresponding author that you agree to be an author and approve the text.
