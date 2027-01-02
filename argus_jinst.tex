@@ -288,7 +288,7 @@ The Hub records the source of each fact, supports both text and semantic search,
 
 \paragraph{Normal operation.} A user enters a question by text or voice. The model asks the facility's MCP server to perform checks. A single diagnostic request can combine the live and archived signals of a device and the status of its control program with the related documents and logbook entries from the Hub. For the channels of a single device the server also consults a directory of channels~\cite{channelfinder}, which \epiks{} fills from the same configuration. The model can request further checks before responding with text or plots. Changes to the facility require approval (section~\ref{sec:safety}).
 
-\paragraph{When the Hub does not respond.} Requests to the Hub then return an error, and the server does not switch to another source by itself. With \epiks{}, however, the control links remain available. The directory gives the device and the control program of each channel, and the configuration files can be read from Git, both as in normal operation. Live and archived values do not depend on the Hub either. The links to documents and tickets and the logbook search are lost until it responds again. Section~\ref{sec:limits} describes such an interruption.
+\paragraph{When the Hub does not respond.} Requests to the Hub then return an error, and the server does not switch to another source by itself. With \epiks{}, however, the control links remain available. The directory gives the device and the control program of each channel, and the configuration files can be read from Git, both as in normal operation. Live and archived values do not depend on the Hub either. The links to documents and tickets and the logbook search are lost until it responds again.
 
 All installations run the same MCP server software~\cite{argusmcp}. LibreChat provides the user interface~\cite{librechat}, Whisper transcribes speech~\cite{whisper}, Langfuse records model interactions~\cite{langfuse} and the EPICS Archiver Appliance stores signal histories~\cite{archiver}.
 
@@ -324,7 +324,7 @@ We installed \argus{} at ELI-NP in Romania~\cite{elinp} on 10 December 2026, the
 Purpose & Test beams, REDD experiment & Advanced acceleration & Betatron source, under construction & Radioisotope production \\
 \midrule
 Control programs in Git & 85 & 129 & 55 & 61 \\
-Archived signals & 2400 & 1900 & 3100 & 1400 \\
+Archived signals & 2200 & 1800 & 2900 & 1400 \\
 Devices and places in the Hub & 1170 & 1240 & 660 & 600 \\
 Relations in the Hub & 2690 & 2730 & 940 & 1380 \\
 Documents and files in the Hub & 990 & 420 & 440 & 1000 \\
